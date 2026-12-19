@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "provider": "synthetic-provider",
+  "account": "example-only",
+  "currency": "USD",
+  "calls": [
+    {
+      "requestId": "synthetic-001",
+      "inputTokens": 80,
+      "outputTokens": 10,
+      "estimatedCostMicros": 120
+    },
+    {
+      "requestId": "synthetic-002",
+      "inputTokens": 6,
+      "outputTokens": 11,
+      "estimatedCostMicros": 50
+    }
+  ]
+}

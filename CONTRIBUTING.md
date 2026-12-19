@@ -10,21 +10,21 @@ Thanks for helping improve PatchTally. Small, reproducible contributions are eas
 
 ## Development
 
-Use a supported Node.js release (22 or 24) and npm:
+From a trusted checkout, use stable Rust, Cargo and a C compiler for bundled SQLite. Windows MSVC builds need the C++ build tools and Windows SDK. Run these commands from the repository root.
 
 ```sh
-npm ci
-npm run build
-npm test
-npm pack
-node dist/src/cli.js demo --format json
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo build --release --locked
+./target/release/patchtally demo --format json
 ```
 
-The demo smoke command should emit valid JSON. Do not commit generated package archives, `node_modules`, or build output unless a maintainer asks for them.
+In PowerShell, use `.\target\release\patchtally.exe demo --format json`. Expect valid JSON. The offline tests use local fixtures and need no provider credentials. Keep build output and private run directories out of commits. The [CI guide](docs/ci.md) covers both Ubuntu and Windows.
 
 ## Changes to reports and study data
 
-PatchTally compares paired baseline and candidate runs. Keep reported values traceable to their source, preserve explicit `null` values for unavailable measurements, and avoid inventing precision. A lower cost or token count is not by itself evidence of an improvement: changes to verdicts or metrics should account for acceptance, critical failures, and incomplete runs.
+PatchTally compares paired baseline and candidate runs. Keep reported values traceable to their source, preserve explicit `null` values for unavailable measurements, and avoid inventing precision. A lower cost or token count is not by itself evidence of an improvement. Changes to verdicts or metrics should account for acceptance, critical failures, and incomplete runs.
 
 Add or update tests and fixtures for behavior changes. Use synthetic data where possible. If a real example is necessary, remove source code, prompts, credentials, user names, machine paths, and other identifying data before sharing it.
 
@@ -32,7 +32,7 @@ Add or update tests and fixtures for behavior changes. Use synthetic data where 
 
 - [ ] The change is focused and its behavior is documented.
 - [ ] Tests or fixtures cover the change.
-- [ ] `npm run build`, `npm test`, `npm pack`, and the demo smoke command succeed.
+- [ ] Formatting, linting, tests, the locked release build and the demo smoke command succeed.
 - [ ] No secrets, private source, or unnecessary personal data are included.
 - [ ] Any schema or CLI compatibility change is called out in the pull request description.
 

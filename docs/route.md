@@ -1,8 +1,6 @@
 # Deterministic task routing
 
-`src/route.ts` exports `route(input: unknown)`, a local deterministic policy
-lookup. It does not inspect prompts or infer task classes. The caller must pass
-an explicit `taskClass` from this fixed set:
+`patchtally route INPUT.json` selects a model and effort offline. Supply an explicit `taskClass` from the following list.
 
 - `exploration`
 - `routine`
@@ -10,7 +8,7 @@ an explicit `taskClass` from this fixed set:
 - `complex`
 - `architecture`
 
-The default mapping is:
+The default mapping depends on the task class.
 
 | Task class | Model | Effort |
 | --- | --- | --- |
@@ -22,18 +20,10 @@ The default mapping is:
 
 An optional `rules` object overrides defaults for exact task classes. All rules
 are validated even if the current request will not select them. Models are
-limited to `gpt-6-luna`, `gpt-6-sol`, and `gpt-6-astra`; efforts are limited to
-`high` and `xhigh`. Unknown classes, keys, models, efforts, arrays, class
-instances, and accessor properties throw a `TypeError` rather than falling
-back to a default.
+limited to `gpt-6-luna`, `gpt-6-sol`, and `gpt-6-astra`. Effort must be `high` or `xhigh`. Unsupported classes, keys, models, efforts and malformed inputs exit 2.
 
-```ts
-import { route } from "../src/route.js";
-
-route({ taskClass: "architecture" });
-// { model: "gpt-6-astra", effort: "xhigh" }
+```sh
+patchtally route examples/route.json
 ```
 
-See [`examples/route.json`](../examples/route.json) for an override example.
-This module only selects a configured pair; it does not call Codex, verify the
-host's model availability, or make quality or cost claims.
+The [sample input](../examples/route.json) selects `{"model":"gpt-6-sol","effort":"high"}`. Routing makes no provider calls and cannot verify availability, quality or charges.

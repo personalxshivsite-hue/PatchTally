@@ -1,4 +1,5 @@
 //! Streaming Codex rollout accounting. Only aggregate fields escape the inspector.
+use crate::counts::{fresh_input, safe_add, MAX_SAFE};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::io::{BufRead, Read};
@@ -6,7 +7,6 @@ use std::io::{BufRead, Read};
 const LINE_BYTES: usize = 8 * 1024 * 1024;
 const TURN_BYTES: usize = 8 * 1024 * 1024;
 const TURN_COUNT: usize = 100_000;
-const MAX_SAFE: u64 = (1 << 53) - 1;
 
 const KEYS: [&str; 5] = [
     "input_tokens",
@@ -16,10 +16,6 @@ const KEYS: [&str; 5] = [
     "total_tokens",
 ];
 type Usage = [Option<u64>; KEYS.len()];
-
-fn safe_add(a: u64, b: u64) -> Option<u64> {
-    a.checked_add(b).filter(|&sum| sum <= MAX_SAFE)
-}
 
 fn read_usage(value: &Value, invalid: &mut bool) -> Option<Usage> {
     let fields = value.as_object()?;
@@ -194,7 +190,7 @@ impl Inspection {
             .unwrap_or_default();
         let [input, cached, output, reasoning, total] = usage;
         let total = total.or_else(|| safe_add(input?, output?));
-        let fresh = input.zip(cached).and_then(|(i, c)| i.checked_sub(c));
+        let fresh = input.zip(cached).and_then(|(i, c)| fresh_input(i, c));
         let incomplete = self.missing_usage
             || (has_delta && self.snapshot.is_none())
             || (source != "none" && [input, cached, output, reasoning, total].contains(&None));

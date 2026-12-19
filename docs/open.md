@@ -1,8 +1,6 @@
 # OpenCode and Qwen Code adapters
 
-`src/providers/open.ts` exports `opencode` and `qwen`, both implementing the
-`Provider` interface. They build an argument vector for the existing executor;
-they do not spawn a process themselves.
+Choose `opencode` or `qwen` in the [benchmark lineup](agents.md). Use `opencode=provider/model` or `qwen=model` to request a specific model.
 
 ## OpenCode
 
@@ -13,10 +11,7 @@ answer parser does not depend on an undocumented JSON event schema. Token
 usage is `null` because the default reply format does not provide a stable
 token-usage field.
 
-```ts
-opencode.build("Explain the change", "openai/gpt-5");
-// { command: "opencode", args: ["run", "--model", "openai/gpt-5", "Explain the change"] }
-```
+For example, `opencode=openai/gpt-5` runs `opencode run --model openai/gpt-5 PROMPT`.
 
 The prompt is passed as one argument, never through a shell. Process arguments
 can be visible to local process-inspection tools, so keep prompts free of
@@ -32,16 +27,11 @@ uses the terminal `result` message for the answer and reads a reported total
 token count only when the JSON provides safe nonnegative counters. Missing or
 ambiguous usage remains `null`.
 
-```ts
-qwen.build("Explain the change", "qwen3-coder-plus");
-// { command: "qwen", args: ["--output-format", "json", "--model", "qwen3-coder-plus"], stdin: "Explain the change" }
-```
+For example, `qwen=qwen3-coder-plus` runs `qwen --output-format json --model qwen3-coder-plus` and reads the question from stdin.
 
 Both builders accept only conservative model identifiers (letters, digits,
 dot, underscore, colon, slash, and hyphen) and reject NUL bytes. They do not add
-auto-approval or YOLO flags. The adapter only constructs a command; the caller
-is responsible for the CLI installation, authentication, environment, and
-permission policy. No live provider call is made by these modules.
+auto-approval or YOLO flags. Check installation, authentication, environment and permission policy before any live benchmark.
 
 ## Documentation sources
 

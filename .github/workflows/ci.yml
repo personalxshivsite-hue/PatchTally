@@ -1,90 +1,57 @@
 name: CI
-
 on:
   push:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Node.js ${{ matrix.node-version }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [22, 24]
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Run tests
-        run: npm test
-
-      - name: Replay published pilot
-        run: |
-          node --permission --allow-fs-read=research/luna-pilot research/luna-pilot/replay.mjs > "$RUNNER_TEMP/replay.json"
-          diff -u research/luna-pilot/study.json "$RUNNER_TEMP/replay.json"
-
-      - name: Pack package
-        id: pack
-        run: |
-          filename="$(npm pack --pack-destination "$RUNNER_TEMP" --silent)"
-          echo "tarball=$RUNNER_TEMP/$filename" >> "$GITHUB_OUTPUT"
-
-      - name: Smoke test demo JSON output
-        run: node dist/src/cli.js demo --format json
-
-      - name: Verify packed package from a clean install
-        run: node scripts/verify-package.mjs "${{ steps.pack.outputs.tarball }}"
-
   native:
-    name: Rust and Node parity / ${{ matrix.os }}
+    name: Rust / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - name: Verify adapter commands with compiled fixture executables
-        env:
-          PATCHTALLY_TEST_RUST_FIXTURE: "1"
-        run: npm test
-      - name: Check Rust formatting
-        run: cargo fmt --manifest-path native/Cargo.toml --check
-      - name: Check Rust warnings
-        run: cargo clippy --manifest-path native/Cargo.toml --locked --all-targets -- -D warnings
-      - name: Test native code and compare both engines
-        run: npm run test:native
-      - name: Save standalone inspector for this commit
+      - name: Check formatting
+        run: cargo fmt --all --check
+      - name: Check warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Run offline tests including actual Git edits and signature fixtures
+        run: cargo test --locked --all-targets
+      - name: Build CLI
+        run: cargo build --release --locked
+      - name: Check the release CLI and both report types
+        shell: bash
+        run: |
+          set -eu
+          p=./target/release/patchtally
+          "$p" doctor
+          "$p" demo --format html --out comparison.html
+          "$p" analyze --demo --format html --out analysis-demo.html
+          "$p" inspect examples/rollout.ndjson
+          d=examples/billing-synthetic
+          "$p" verify-billing "$d/calls.json" "$d/statement.json" --key "$d/key.hex" --signature "$d/signature.hex"
+          cargo run --locked --example repair_lab -- prepare repair-lab
+          "$p" edit repair-lab/plan.json --max-calls 16 --live --out repair-results > original.json
+          "$p" audit-edit repair-lab/plan.json repair-results > audited.json
+          cmp original.json audited.json
+          mkdir distribution
+          cp "target/release/patchtally${{ runner.os == 'Windows' && '.exe' || '' }}" LICENSE README.md distribution/
+          cp -R examples docs distribution/
+      - name: Package native executable
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: patchtally-native-${{ runner.os }}-${{ runner.arch }}
-          path: native/target/release/patchtally-native${{ runner.os == 'Windows' && '.exe' || '' }}
+          name: patchtally-${{ runner.os }}-${{ runner.arch }}
+          path: distribution/
           if-no-files-found: error
           retention-days: 14

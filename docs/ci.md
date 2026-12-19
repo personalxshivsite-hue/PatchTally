@@ -8,23 +8,22 @@ For a Linux job with the built CLI, add these steps after downloading the study.
 - name: Evaluate paired tasks
   shell: bash
   run: |
-    node dist/src/cli.js compare evidence/study.json --format markdown --check >> "$GITHUB_STEP_SUMMARY"
+    ./target/release/patchtally compare evidence/study.json --format markdown --check >> "$GITHUB_STEP_SUMMARY"
 ```
 
-The summary remains available if the command returns a rejection or an inconclusive result. Treat exit 0 as ready for review. A synthetic study can also produce this status. Require a separate check on artifact provenance and exclude synthetic inputs before any real decision.
+The summary remains available if the command returns a rejection or an inconclusive result. With `--check`, exit 0 indicates review, 1 rejection, 3 inconclusive evidence and 2 a command or input error. A synthetic study can also receive a review verdict. Require a separate check on artifact provenance and exclude synthetic inputs before any real decision.
 
 Keep workflow permissions read-only. Avoid copying raw rollout logs to CI. Review the aggregate metrics for sensitivity before making them visible to repository readers.
 
-## Test CLI adapters offline
+## Test the CLI offline
 
-The Node suite runs all 11 adapters against portable fixture subprocesses. It checks prompt delivery over arguments or standard input without provider accounts. A second integration test launches the full CLI against an isolated directory of stand-in executables. On Unix it normally uses executable scripts. Windows and paths with spaces can run this second test with the compiled fixtures used in native CI.
+Run the same checks from the workspace root on Ubuntu and Windows. Use stable Rust with Clippy and rustfmt, plus the platform C build tools for bundled SQLite.
 
-With a Rust toolchain installed, use PowerShell from the checkout.
-
-```powershell
-$env:PATCHTALLY_TEST_RUST_FIXTURE = '1'
-try { npm test } finally { Remove-Item Env:PATCHTALLY_TEST_RUST_FIXTURE }
-npm run test:native
+```sh
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo build --release --locked
 ```
 
-The compiled fixture reads a fixed text response beside each test executable. It runs only during the tests. These checks exercise the launch and parsing code with synthetic responses. Live provider compatibility and billing still require separate evidence.
+The adapter tests use local stand-ins for provider executables. The ledger test starts independent processes against a shared SQLite file. These checks need no provider credentials. Live service compatibility and [billing](billing.md) require separate evidence. Never run untrusted [edit plans](edit.md) or custom profiles in a privileged job.

@@ -12,14 +12,14 @@ body:
     attributes:
       label: PatchTally version
       description: Include the release or commit you ran.
-      placeholder: "0.1.0"
+      placeholder: "0.3.0-rc.1"
     validations:
       required: true
   - type: input
     id: runtime
     attributes:
-      label: Node.js version and operating system
-      placeholder: "Node.js 22.2.0, Ubuntu 24.04"
+      label: Operating system, architecture and Rust version if built locally
+      placeholder: "Windows 11, x64, prebuilt"
     validations:
       required: true
   - type: textarea

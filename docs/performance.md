@@ -1,6 +1,6 @@
 # Measuring rollout inspection
 
-The default Node inspector streams Codex JSONL. The optional Rust executable reads the same input and emits the same aggregate schema. The earlier 0.1.0-rc.3 CLI read the whole file and refused inputs over 64 MiB.
+The current executable runs `patchtally inspect FILE.jsonl` directly in Rust. The measurements below describe the historical inspector comparison preserved in commit `73517cb`. The earlier 0.1.0-rc.3 CLI read the whole file and refused inputs over 64 MiB. Benchmark the current release separately before making performance claims.
 
 ## Observations on one Linux host
 
@@ -22,20 +22,23 @@ These are median elapsed times from process launch through exit, with a rotating
 
 Memory figures are medians of Linux `wait4` peak RSS readings. The launcher can impose a measurement floor, particularly for the small native process. These figures include process overhead. The wrapper starts a child process, so the script omits its combined memory figure. Large individual JSON objects and last-usage-only logs with many distinct turn IDs have different memory requirements.
 
-## Reproduce
+## Reproduce the historical comparison
 
 The measurements used Linux x86-64, an AMD EPYC 9V74 virtual CPU, Node 24.22.3, Rust 1.100.1 with the release profile and Python 3.12.14. The temporary file was generated immediately before inspection. File generation and compilation were excluded. No cache flush or CPU pinning was performed. The benchmark uses a shared host and small repeat counts. Results can vary with machine, OS, background load and log shape.
 
-From a trusted checkout on Linux with Node, Python 3 and Rust installed, run the following commands. The largest case requires over 1 GiB of free temporary storage.
+Use a separate checkout of commit `73517cb` for the previous CLI, dependencies and benchmark scripts. Those scripts require Linux, Node, Python 3 and Rust. Allow over 1 GiB of free temporary storage for the largest input.
 
 ```sh
-npm ci --ignore-scripts
-npm run test:native
-python3 scripts/bench-inspect.py --rows 180000 --repeats 5
-python3 scripts/bench-inspect.py --rows 1000000 --repeats 5
-python3 scripts/bench-inspect.py --rows 5000000 --repeats 3
+git worktree add --detach ../patchtally-inspection-history 73517cb
 ```
 
-To include the previous implementation, build commit `80d2b0342fe024a274125fa0cf5ed3e47e0ce2e4` in a separate checkout and add `--baseline ../older-checkout/dist/src/cli.js` to the 180,000-row command. The runner executes the supplied JavaScript file. Use only trusted code.
+Follow the [historical reproduction instructions](https://github.com/personalxshivsite-hue/PatchTally/blob/73517cb/docs/performance.md#reproduce) in that checkout. The optional baseline runs a user-supplied executable. Use only trusted code.
+
+To time the current release on Linux, build from the current checkout and use a stable, representative file. Compare the resulting JSON before comparing elapsed times. Repeat each measurement and report the median, file size, record count, platform and build revision.
+
+```sh
+cargo build --release --locked
+time ./target/release/patchtally inspect examples/rollout.ndjson
+```
 
 The measurements describe local inspection of synthetic cumulative records. They say nothing about provider latency, token pricing, editing quality, or Windows performance. For supported record types and parser limits, see [Codex rollout accounting](codex.md).

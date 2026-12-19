@@ -1,134 +1,98 @@
 # PatchTally
 
-**Did the extra agents earn their keep?** Compare coding workflows on matched tasks. Count failures and retries, find regressions hidden by equal scores, and see where time and tokens went.
+[![CI](https://github.com/personalxshivsite-hue/PatchTally/actions/workflows/ci.yml/badge.svg)](https://github.com/personalxshivsite-hue/PatchTally/actions/workflows/ci.yml)
 
-PatchTally runs locally. The TypeScript CLI uses Node.js for agent adapters, paired reports and a SQLite budget ledger. An optional Rust executable streams large Codex logs.
+**Which edits actually survive the tests?** Run paired coding experiments on a pinned Git commit. See exactly which tasks improved, which regressed, and which charges can be matched to a signed statement.
 
-[Quick start](#quick-start) · [Saved runs](#analyze-a-saved-run) · [Rust measurements](docs/performance.md) · [Study format](docs/format.md) · [Decision rules](docs/method.md) · [Codex accounting](docs/codex.md) · [CI guide](docs/ci.md) · [Contribute](CONTRIBUTING.md)
+[Editing trials](docs/edit.md) · [Billing verification](docs/billing.md) · [CLI adapters](docs/agents.md) · [Study format](docs/format.md) · [Decision rules](docs/method.md) · [CI](docs/ci.md)
 
-![PatchTally offline report comparing ten synthetic fixes](docs/report.png)
+PatchTally is a native Rust CLI. One executable handles scheduling, patch collection, report generation, token accounting, billing checks and the SQLite budget ledger. Offline reports run locally without a login. Live modes require trusted executables and can spend quota.
+
+![Synthetic paired report showing a regression hidden by equal pass counts](docs/analysis.png)
 
 ## Quick start
 
-Use Node.js 22.13+ or 24 and npm from the repository root. The offline demo needs no login, paid quota or Rust installation.
+Download a matching artifact from a successful [main branch build](https://github.com/personalxshivsite-hue/PatchTally/actions/workflows/ci.yml?query=branch%3Amain) or build from a trusted checkout. CI artifacts expire after 14 days and are unsigned. Source builds need stable Rust, Cargo and platform C build tools for bundled SQLite. On Windows use the MSVC toolchain, Visual Studio C++ build tools and a Windows SDK.
 
-```sh
-npm ci --ignore-scripts
-npm test
-npm run demo
-node dist/src/cli.js demo --format html --out report.html
+```powershell
+cargo build --release --locked
+$p = ".\target\release\patchtally.exe"
+& $p doctor
+& $p analyze --demo --format html --out analysis-demo.html
+Start-Process .\analysis-demo.html
 ```
 
-Open `report.html` locally. The file is self-contained. Use a new filename each time.
+On Linux and macOS use `./target/release/patchtally`. The examples below assume `patchtally` is on PATH. Each output path must be new.
 
-### The five missing failures
-
-The [synthetic demo](examples/demo.json) uses ten matched tasks. Look only at the five both policies solved and the candidate looks 80% cheaper. Include every assignment and the result reverses.
-
-| Measure | Baseline | Candidate |
-| --- | ---: | ---: |
-| Accepted | 9/10 | 5/10 |
-| Total illustrative cost | $100 | $110 |
-| Cost per accepted fix | $11.11 | $22.00 |
-
-The candidate costs **98% more per accepted fix**. Four previously passing tasks failed. PatchTally rejects this candidate even if you change its cost to zero.
-
-## Compare Grok, Codex and other CLIs
-
-[Multi-agent guide](docs/agents.md) · [Custom CLI profiles](docs/custom.md)
-
-After installing and signing in to the two CLIs, run this opt-in smoke benchmark. It consumes account usage and can incur charges. Use a trusted, isolated environment. The five built-in JavaScript questions run once per agent.
+**Upgrading from 0.2.** The npm launcher has been retired. Invoke `patchtally` directly in place of `node dist/src/cli.js`. Saved single-pass run directories still work. Rust is now the only inspector. The [last Node checkout](https://github.com/personalxshivsite-hue/PatchTally/tree/73517cb) preserves the former application, tests and research scripts.
 
 ```sh
-node dist/src/cli.js benchmark --agents grok,codex --max-calls 10 --live --out reports-trial
+patchtally analyze reports-trial --format html --out trial-analysis.html
+patchtally inspect examples/rollout.ndjson
+patchtally demo --format markdown
 ```
 
-Open `reports-trial/index.html` to see passes, errors and links to each paired report. Use a fresh directory for every run.
+## Run a repository benchmark without a model account
 
-Available adapters cover Grok Build, Codex, Claude Code, Gemini CLI, OpenCode, Qwen Code, GitHub Copilot CLI, Cursor Agent, Aider with Ollama, Ollama and a custom executable. These integrations are experimental. Automated tests use local fixtures and subprocess doubles. Installed versions, model availability, login and provider-specific billing require local validation.
+The [repair lab](native/examples/repair_lab.rs) creates a disposable Git repository from PatchTally's token math and injects two defects. Two deterministic editors attempt repairs over four randomized rounds. The runner first confirms that each check fails on the pinned commit. It then grades allowed changes in fresh copies and saves patches, a journal, JSON and an offline dashboard.
 
-## Analyze a saved run
+From the checkout, with Git and Rust installed, run the following PowerShell commands after the build above.
 
-Run `analyze` on a directory saved by `benchmark --agents`. It checks the plan, event order, summary and paired studies, then shows individual outcomes, medians, token counts and how the largest timing gap affected the result. No agents are launched. New runs also save `analysis.html` and `analysis.json` automatically.
+```powershell
+cargo run --locked --example repair_lab -- prepare repair-lab
+& $p edit repair-lab/plan.json --max-calls 16 --live --out repair-results
+& $p audit-edit repair-lab/plan.json repair-results
+Start-Process .\repair-results\index.html
+```
+
+The partial editor should pass 4/8 assignments and the reference editor 8/8. These are scripted controls. The `--live` switch authorizes real local processes. This supplied plan invokes no provider. [See the 400-edit runner check](research/repair-lab/README.md).
+
+### Bring your own repository and editors
+
+Create a [trusted edit plan](docs/edit.md) with the full commit ID, absolute executable paths, prompts, allowed paths and independent test commands. Use a disposable, access-controlled machine. **The runner is not a security sandbox.** It can execute generated code. Review all commands, isolate credentials and enforce CPU, disk and network limits externally.
 
 ```sh
-node dist/src/cli.js analyze reports-trial
-node dist/src/cli.js analyze reports-trial --format html --out trial-analysis.html
+patchtally edit plan.json --max-calls 40 --live --out trial-01
+patchtally audit-edit plan.json trial-01
 ```
 
-For an offline example, try `node dist/src/cli.js analyze --demo --format html --out analysis-demo.html`. Both illustrative agents pass four questions, yet the candidate fails one the baseline passed. [Read how the checks work](docs/agents.md#analyze-a-saved-run-offline).
+Every round shuffles task order. For each task, agent order rotates from a seeded permutation, balancing positions over complete blocks. The same seed, ordered plan and version reproduce the schedule. Repetition measures variability on those tasks. Report the number of distinct tasks alongside the number of assignments.
 
-![Synthetic paired report highlighting a regression despite equal pass counts](docs/analysis.png)
+### Check provider charges
 
-## Compare your own workflows
-
-1. Choose a fixed set of tasks before running either configuration. Keep the commit, environment, independent checks and review standard identical. Change one factor, such as the maximum number of workers.
-2. Run both configurations in isolated environments using your existing runner. Rotate execution order. Keep the evaluator outside the agent's writable area.
-3. Copy the [example study](examples/demo.json) and replace all sample values following the [format](docs/format.md). Record every attempt, including retries and timeouts. Set missing measures to `null`. Use one consistent cost basis across both arms. Keep measured review seconds separate from cash costs.
-4. Review the paired evidence, including individual regressions. Keep the original study privately for traceability. Report task numbers follow input order.
+`verify-billing` verifies an Ed25519 signature against an independently trusted public key and matches request IDs, account, provider, currency, input and output tokens, and integer micro-unit amounts. Use the [signed synthetic example](docs/billing.md) to check the workflow. A provider must supply compatible signed evidence for a real verification. Keep unsigned exports on the `reconcile` path. A successful signature check cannot prove that both logs cover every billable event.
 
 ```sh
-node dist/src/cli.js compare study.json
-node dist/src/cli.js compare study.json --format markdown --out review.md
-node dist/src/cli.js compare study.json --format json --check
+patchtally verify-billing calls.json statement.json --signature signature.hex --key trusted-key.hex
+patchtally reconcile examples/reconcile.json
 ```
 
-With `--check`, exit 0 means eligible for human review, 1 means reject, and 3 means inconclusive. Invalid input or I/O errors exit 2. Without the flag, a successfully generated report exits 0 regardless of the verdict. Never use the verdict alone to automate rollout.
+## Other workflows
 
-Try the [executable benchmark](docs/benchmark.md) for a local example with actual behavior checks.
-
-## Inspect a Codex rollout
-
-```sh
-node dist/src/cli.js inspect examples/rollout.ndjson
-```
-
-Replace the synthetic example path with a Codex rollout JSONL file. This separate diagnostic reads one selected local file. It cannot establish complete parent and child billing, attribute a subscription quota or decide whether a patch passed. See [supported records](docs/codex.md). Both inspectors stream regular UTF-8 files above 64 MiB and limit each physical line to 8 MiB.
-
-With Rust and Cargo installed, you can opt into the native engine. The CLI defaults to Node and never downloads binaries at runtime.
-
-```sh
-npm run build:native
-node dist/src/cli.js inspect examples/rollout.ndjson --engine rust
-```
-
-On a synthetic 1.03 GiB Linux test, median inspection took 8.97 s with streaming Node and 6.25 s with standalone Rust. See [raw results, limitations and reproduction](docs/performance.md) and [Windows instructions](docs/codex.md#build-the-optional-rust-engine).
-
-## Run and audit an experiment
-
-See the [six-agent pilot](research/luna-pilot/README.md) for the actual submissions, independent checks and limitations.
-
-| Command | Scope |
+| Command | What it measures or checks |
 | --- | --- |
-| [benchmark](docs/live.md) | Opt-in live Codex trials with fixed grading and a CLI call limit |
-| [route](docs/route.md) | Resolve a declared task class to an allowed model and reasoning effort |
-| [reconcile](docs/reconcile.md) | Match supplied provider charges with local estimates by request ID |
-| [budget and ledger](docs/budget.md) | Plan a batch or reserve bounded work atomically in SQLite |
+| [benchmark --agents](docs/agents.md) | Five fixed JavaScript tracing questions per agent. Supports single passes and repeated randomized trials. |
+| [analyze](docs/agents.md) | Cross-check a saved single-pass journal, plan and paired studies. Show timings, tokens and sensitivity to the largest timing gap. |
+| [compare](docs/format.md) | Evaluate your own paired study, including failed attempts, review effort and regressions. |
+| [inspect](docs/codex.md) | Stream one local Codex rollout and report cumulative token counts. |
+| [budget and ledger](docs/budget.md) | Plan a batch or reserve and settle bounded costs atomically. |
+| [route](docs/route.md) | Resolve a declared task class against an explicit model policy. |
 
-Try the offline examples first. Budget output contains the supplied item IDs.
+The trace adapters cover Grok, Codex, Claude Code, Gemini CLI, OpenCode, Qwen Code, GitHub Copilot, Cursor, Aider, Ollama and a [custom executable](docs/custom.md). Their tests use offline protocol fixtures. Repository editing uses a separate explicit editor command contract. Requested model names can differ from resolved identities.
 
-```sh
-node dist/src/cli.js route examples/route.json
-node dist/src/cli.js reconcile examples/reconcile.json
-node dist/src/cli.js budget examples/budget.json
-```
+## Interpreting results
 
-## Trust boundaries
+`compare --check` exits 0 for human review, 1 for rejection, 3 for inconclusive evidence and 2 for invalid input. A study's declared cost basis is supplied metadata. Use the separate billing verifier before trusting provider attribution. For live benchmarks, exit 3 signals incomplete assignments. A completed run can contain failed tasks. For signed billing, exit 3 indicates a mismatch and exit 2 invalid input or signature.
 
-Offline commands analyze supplied records. The explicit live benchmark starts the selected executables. PatchTally cannot verify the origin of a study. Its deterministic decisions describe the observed sample. They cannot establish statistical equivalence or predict future model performance.
-
-The compare command masks study identifiers. Matrix summaries and analysis reports retain requested agent names, numeric measurements and outcomes. Review exports before sharing. Keep private studies outside your checkout. See [security guidance](SECURITY.md).
+`compare` masks study identifiers. Local benchmark outputs can include model names, identifiers, patches and private code. Keep original runs private and review exports before sharing. See [security guidance](SECURITY.md).
 
 ## Development
 
 ```sh
-npm run build
-npm test
-npm pack
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo build --release --locked
 ```
 
-Use `npm run test:native` in a checkout with Rust installed to run the Rust tests and compare both inspectors across shared fixtures.
-
-The package provides the `patchtally` executable when installed. Run `patchtally --help` for options. The CLI is the supported interface.
-
-Licensed under [Apache 2.0](LICENSE).
+[Contribute](CONTRIBUTING.md) · [Historical pilot](research/luna-pilot/README.md) · [Inspector measurements](docs/performance.md) · [Apache 2.0](LICENSE)
