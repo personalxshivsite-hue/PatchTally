@@ -1,0 +1,64 @@
+{
+  "rows": 5000000,
+  "bytes": 1103518569,
+  "repeats": 3,
+  "outputs_equal": true,
+  "results": {
+    "node": {
+      "median": {
+        "elapsed_ms": 8970.22454,
+        "peak_rss_kib": 47460
+      },
+      "samples": [
+        {
+          "elapsed_ms": 9735.004766,
+          "peak_rss_kib": 47516
+        },
+        {
+          "elapsed_ms": 8970.22454,
+          "peak_rss_kib": 47460
+        },
+        {
+          "elapsed_ms": 8897.330459,
+          "peak_rss_kib": 46844
+        }
+      ]
+    },
+    "rust": {
+      "median": {
+        "elapsed_ms": 6248.074522,
+        "peak_rss_kib": 12032
+      },
+      "samples": [
+        {
+          "elapsed_ms": 6521.593172,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 6248.074522,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 5857.605667,
+          "peak_rss_kib": 12032
+        }
+      ]
+    },
+    "node_rust": {
+      "median": {
+        "elapsed_ms": 5872.564747
+      },
+      "samples": [
+        {
+          "elapsed_ms": 6243.467984
+        },
+        {
+          "elapsed_ms": 5849.409987
+        },
+        {
+          "elapsed_ms": 5872.564747
+        }
+      ]
+    }
+  }
+}

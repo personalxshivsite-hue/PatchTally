@@ -1,0 +1,86 @@
+{
+  "rows": 1000000,
+  "bytes": 217018569,
+  "repeats": 5,
+  "outputs_equal": true,
+  "results": {
+    "node": {
+      "median": {
+        "elapsed_ms": 2120.835556,
+        "peak_rss_kib": 47452
+      },
+      "samples": [
+        {
+          "elapsed_ms": 2105.982073,
+          "peak_rss_kib": 47836
+        },
+        {
+          "elapsed_ms": 2157.016137,
+          "peak_rss_kib": 48544
+        },
+        {
+          "elapsed_ms": 2120.835556,
+          "peak_rss_kib": 47144
+        },
+        {
+          "elapsed_ms": 2168.0045,
+          "peak_rss_kib": 47452
+        },
+        {
+          "elapsed_ms": 1988.692987,
+          "peak_rss_kib": 47088
+        }
+      ]
+    },
+    "rust": {
+      "median": {
+        "elapsed_ms": 1350.763764,
+        "peak_rss_kib": 12032
+      },
+      "samples": [
+        {
+          "elapsed_ms": 1225.579146,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 1248.690607,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 1402.614908,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 1441.239699,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 1350.763764,
+          "peak_rss_kib": 12032
+        }
+      ]
+    },
+    "node_rust": {
+      "median": {
+        "elapsed_ms": 1374.755445
+      },
+      "samples": [
+        {
+          "elapsed_ms": 1368.060624
+        },
+        {
+          "elapsed_ms": 1404.699057
+        },
+        {
+          "elapsed_ms": 1426.616296
+        },
+        {
+          "elapsed_ms": 1374.755445
+        },
+        {
+          "elapsed_ms": 1361.348606
+        }
+      ]
+    }
+  }
+}

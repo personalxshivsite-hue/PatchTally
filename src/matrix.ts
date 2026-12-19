@@ -3,31 +3,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execute, journal } from "./execute.js";
 import { grade, tasks } from "./grade.js";
-import { validate } from "./validate.js";
+import { MAX_TOKENS, validate } from "./validate.js";
 import { compare } from "./compare.js";
 import { html } from "./html.js";
-import type { Provider, Invocation } from "./provider.js";
+import type { Invocation } from "./provider.js";
 import type { Run } from "./types.js";
-import { codexCall, parseCodex } from "./live.js";
-import { grok } from "./providers/grok.js";
-import { claude, gemini } from "./providers/google.js";
-import { opencode, qwen } from "./providers/open.js";
-import { copilot, cursor } from "./providers/editor.js";
-import { aider, ollama } from "./providers/local.js";
 import { custom } from "./custom.js";
+import { providers, lineup } from "./matrix-plan.js";
+import { analyze } from "./analyze.js";
+import { analysisHtml } from "./analysis-html.js";
+export { providers };
 
-export const providers: Record<string, Provider> = {
-  codex: { build: codexCall, parse: parseCodex },
-  grok,
-  claude,
-  gemini,
-  opencode,
-  qwen,
-  copilot,
-  cursor,
-  aider,
-  ollama,
-};
 export function matrix(
   spec: string,
   dir: string,
@@ -35,51 +21,24 @@ export function matrix(
   external?: unknown,
   invoke: (call: Invocation) => string = execute,
 ) {
-  const seen = new Set<string>();
-  const entries = spec.split(",").map((name, i) => {
-    const [key, model, ...rest] = name.split("=");
-    if (
-      !key ||
-      rest.length ||
-      seen.has(name) ||
-      (model !== undefined &&
-        !/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,126}$/.test(model))
-    )
-      throw Error("Invalid or duplicate agent or model");
-    seen.add(name);
-    if (key === "custom" && model !== undefined)
-      throw Error("Set the custom model in its argument list");
-    const adapter =
-      key === "custom"
-        ? custom(external)
-        : Object.hasOwn(providers, key)
-          ? providers[key]
-          : null;
-    if (!adapter) throw Error("Unknown agent. See --help");
-    const calls = tasks.map((t) =>
-      adapter.build("Use no tools. " + t.prompt, model),
-    );
-    return {
-      label: key + "-" + (i + 1),
-      name,
-      adapter,
-      calls,
-      runs: tasks.map((): Run => ({ status: "incomplete", attempts: [] })),
-      error: null as string | null,
-    };
-  });
-  if (external !== undefined && !seen.has("custom"))
+  const entries = lineup(spec.split(","), maxCalls).map(
+    ({ key, model, label, requested }) => {
+      const adapter = key === "custom" ? custom(external) : providers[key];
+      const calls = tasks.map((t) =>
+        adapter.build("Use no tools. " + t.prompt, model),
+      );
+      return {
+        label,
+        requested,
+        adapter,
+        calls,
+        runs: tasks.map((): Run => ({ status: "incomplete", attempts: [] })),
+        error: null as string | null,
+      };
+    },
+  );
+  if (external !== undefined && !entries.some((e) => e.requested === "custom"))
     throw Error("Unused custom profile");
-  if (
-    entries.length < 2 ||
-    entries.length > 12 ||
-    maxCalls !== entries.length * tasks.length
-  )
-    throw Error(
-      "Select 2–12 agents and explicitly authorize exactly " +
-        entries.length * tasks.length +
-        " calls",
-    );
   mkdirSync(dir, { mode: 0o700 });
   const save = (path: string, value: unknown) =>
     writeFileSync(
@@ -87,7 +46,7 @@ export function matrix(
       typeof value === "string" ? value : JSON.stringify(value, null, 2) + "\n",
       { flag: "wx", mode: 0o600 },
     );
-  const meta = entries.map((e) => ({ label: e.label, requested: e.name }));
+  const meta = entries.map((e) => ({ label: e.label, requested: e.requested }));
   save("plan.json", { maxCalls, agents: meta });
   const log = journal(join(dir, "events.jsonl"));
   let calls = 0;
@@ -110,7 +69,10 @@ export function matrix(
             attempts: [
               {
                 tokens:
-                  tokens !== null && Number.isSafeInteger(tokens) && tokens >= 0
+                  tokens !== null &&
+                  Number.isSafeInteger(tokens) &&
+                  tokens >= 0 &&
+                  tokens <= MAX_TOKENS
                     ? tokens
                     : null,
                 costMicros: null,
@@ -169,6 +131,9 @@ export function matrix(
     })),
   };
   save("summary.json", result);
+  const analysis = analyze(dir);
+  save("analysis.json", analysis);
+  save("analysis.html", analysisHtml(analysis));
   save("index.html", scoreboard(result.agents, tasks.length));
   return result;
 }

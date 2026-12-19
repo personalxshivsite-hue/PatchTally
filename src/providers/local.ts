@@ -3,7 +3,12 @@ import type { Provider } from "../provider.js";
 const LOCAL_MODEL =
   /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)*(?::[A-Za-z0-9][A-Za-z0-9._-]*)?$/;
 
-function modelName(value: string | undefined, provider: string): string {
+export function localModel(
+  value: string | undefined,
+  provider: "aider" | "ollama",
+): string {
+  if (provider === "aider" && value?.startsWith("ollama_chat/"))
+    value = value.slice("ollama_chat/".length);
   if (typeof value !== "string" || !LOCAL_MODEL.test(value)) {
     throw new TypeError(`${provider} requires an explicit local model name`);
   }
@@ -17,10 +22,7 @@ function result(stdout: string): { answer: string; tokens: number | null } {
 /** Build a one-shot Aider command configured for a local Ollama endpoint. */
 export const aider: Provider = {
   build(prompt, model) {
-    const selected = model?.startsWith("ollama_chat/")
-      ? model.slice("ollama_chat/".length)
-      : model;
-    const name = modelName(selected, "Aider");
+    const name = localModel(model, "aider");
     return {
       command: "aider",
       args: [
@@ -51,7 +53,7 @@ export const aider: Provider = {
 /** Build a one-shot Ollama CLI command. */
 export const ollama: Provider = {
   build(prompt, model) {
-    const name = modelName(model, "Ollama");
+    const name = localModel(model, "ollama");
     return { command: "ollama", args: ["run", name, prompt] };
   },
   parse: result,

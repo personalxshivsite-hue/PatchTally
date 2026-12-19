@@ -1,0 +1,114 @@
+{
+  "rows": 180000,
+  "bytes": 38481903,
+  "repeats": 5,
+  "outputs_equal": true,
+  "results": {
+    "node": {
+      "median": {
+        "elapsed_ms": 418.92465,
+        "peak_rss_kib": 47432
+      },
+      "samples": [
+        {
+          "elapsed_ms": 368.012316,
+          "peak_rss_kib": 47432
+        },
+        {
+          "elapsed_ms": 415.383129,
+          "peak_rss_kib": 47672
+        },
+        {
+          "elapsed_ms": 470.210588,
+          "peak_rss_kib": 47252
+        },
+        {
+          "elapsed_ms": 418.92465,
+          "peak_rss_kib": 47644
+        },
+        {
+          "elapsed_ms": 528.393202,
+          "peak_rss_kib": 46936
+        }
+      ]
+    },
+    "rust": {
+      "median": {
+        "elapsed_ms": 241.475738,
+        "peak_rss_kib": 12032
+      },
+      "samples": [
+        {
+          "elapsed_ms": 193.847635,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 241.475738,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 271.959635,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 245.254445,
+          "peak_rss_kib": 12032
+        },
+        {
+          "elapsed_ms": 227.867476,
+          "peak_rss_kib": 12032
+        }
+      ]
+    },
+    "node_rust": {
+      "median": {
+        "elapsed_ms": 338.612817
+      },
+      "samples": [
+        {
+          "elapsed_ms": 263.188579
+        },
+        {
+          "elapsed_ms": 371.671977
+        },
+        {
+          "elapsed_ms": 338.612817
+        },
+        {
+          "elapsed_ms": 381.369328
+        },
+        {
+          "elapsed_ms": 301.422805
+        }
+      ]
+    },
+    "baseline": {
+      "median": {
+        "elapsed_ms": 567.659776,
+        "peak_rss_kib": 141388
+      },
+      "samples": [
+        {
+          "elapsed_ms": 417.407368,
+          "peak_rss_kib": 146032
+        },
+        {
+          "elapsed_ms": 456.16698,
+          "peak_rss_kib": 138044
+        },
+        {
+          "elapsed_ms": 585.407807,
+          "peak_rss_kib": 142888
+        },
+        {
+          "elapsed_ms": 567.659776,
+          "peak_rss_kib": 139728
+        },
+        {
+          "elapsed_ms": 714.698173,
+          "peak_rss_kib": 141388
+        }
+      ]
+    }
+  }
+}

@@ -125,3 +125,22 @@ test("non-synthetic studies need a common provider basis for review", (t) => {
     assert.equal(run("compare", file, "--check").status, status);
   }
 });
+
+test("inspect defaults to Node and rejects ambiguous engine options", () => {
+  const path = fileURLToPath(
+    new URL("../../examples/rollout.ndjson", import.meta.url),
+  );
+  const explicit = run("inspect", path, "--engine", "node");
+  assert.equal(explicit.status, 0, explicit.stderr);
+  assert.equal(explicit.stdout, run("inspect", path).stdout);
+  for (const args of [
+    ["inspect", path, "--engine", "other"],
+    ["inspect", path, "--engine", "node", "--engine", "rust"],
+    ["demo", "--engine", "rust"],
+    ["analyze", path, "--engine", "node"],
+  ]) {
+    const result = run(...args);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+  }
+});

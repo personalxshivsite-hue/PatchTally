@@ -8,3 +8,7 @@ reports/
 *.db
 *.db-*
 reports-*/
+/native/target/
+/*-trial-*/
+/*-analysis.html
+/analysis-demo.html

@@ -121,6 +121,11 @@ function verifyPackageHygiene(tarballPath) {
     "package/LICENSE",
     "package/SECURITY.md",
     "package/dist/src/cli.js",
+    "package/dist/src/analyze.js",
+    "package/native/Cargo.toml",
+    "package/native/Cargo.lock",
+    "package/native/src/main.rs",
+    "package/native/src/inspect.rs",
     "package/examples/demo.json",
     "package/examples/rollout.ndjson",
     "package/docs/format.md",
@@ -130,6 +135,7 @@ function verifyPackageHygiene(tarballPath) {
   }
 
   const forbidden = names.filter((name) =>
+    /^package\/native\/target\//.test(name) ||
     /^package\/(?:node_modules|test|src|scripts|\.git|\.github)(?:\/|$)/.test(name) ||
     /^package\/(?:package-lock\.json|tsconfig\.json|CONTRIBUTING\.md)$/.test(name),
   );
@@ -258,6 +264,9 @@ function main() {
     assert.equal(typeof demo.study, "object", "demo output should contain study details");
     assert.equal(typeof demo.baseline, "object", "demo output should contain baseline metrics");
 
+    const analysisDemo = runCli(cliPath, ["analyze", "--demo", "--format", "json"], tempRoot, true);
+    assert.equal(analysisDemo.synthetic, true);
+    assert.equal(analysisDemo.pairs[0].regressions, 1);
     const doctor = runCli(cliPath, ["doctor"], tempRoot);
     assert.match(doctor, /demo validated/, "doctor should validate packaged demo data");
 
@@ -271,6 +280,12 @@ function main() {
       assert.equal(run.status,0,run.stderr)
       assert.equal(JSON.parse(run.stdout).calls,10)
       assert.ok(existsSync(join(out,"index.html")))
+      assert.ok(existsSync(join(out,"analysis.html")))
+      const analysis = runCli(cliPath, ["analyze", out, "--format", "json"], tempRoot, true);
+      assert.equal(analysis.calls, 10);
+      assert.equal(analysis.agents[0].tokens, 50);
+      assert.equal(analysis.agents[1].tokens, null);
+      assert.deepEqual(analysis, JSON.parse(readFileSync(join(out, "analysis.json"), "utf8")));
       assert.equal(runCli(cliPath,["compare",join(out,"custom-2.json"),"--format","json"],tempRoot,true).baseline.tokens,50)
     }
 
@@ -283,7 +298,7 @@ function main() {
     assert.ok(inspected && typeof inspected === "object", "inspect output should be a JSON object");
 
     console.log(
-      `Package verification passed: patchtally ${packageInfo.version}, ${packageInfo.fileCount} files; installed demo, doctor, inspect, and compare commands succeeded.`,
+      `Package verification passed: patchtally ${packageInfo.version}, ${packageInfo.fileCount} files; installed CLI smoke checks succeeded.`,
     );
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

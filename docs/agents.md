@@ -27,7 +27,7 @@ For a custom executable, put `custom` in the lineup and append `--custom /absolu
 
 ## Read the output
 
-Open `index.html` to inspect the summary and individual comparisons. Each candidate has a paired JSON study and HTML report. The comparison pages identify both sides by position. The local plan and summary retain requested model names. Costs and review time remain unknown until supplied independently. No cost winner is declared.
+Open `index.html` to inspect the summary and individual comparisons. New runs also include `analysis.html` with paired task timings and `analysis.json` with the underlying observations. Each candidate has a paired JSON study and HTML report. The comparison pages identify both sides by position. The local plan and summary retain requested model names. Costs and review time remain unknown until supplied independently. No cost winner is declared.
 
 - `plan.json` records the requested lineup.
 - `events.jsonl` records a pending entry before each invocation, then a result and elapsed time. Pending alone means the external outcome is unknown. Never automatically retry an unresolved call.
@@ -40,3 +40,28 @@ An execution or decoding error stops that provider's remaining tasks, while othe
 PatchTally passes fixed prompts through an argument or stdin without invoking a shell. It uses a fresh temporary working directory and requests no tool use. A temporary directory does not isolate credentials, networking, global settings, plugins or external side effects. CLIs inherit the process environment and may contact remote services or store history. Use trusted binaries and separate low-privilege accounts. Native Windows command wrappers may require WSL.
 
 The runner limits top-level process starts. Each direct child has a 90-second timeout and a 4 MiB output limit per stream. Descendants, remote retries and billing are outside that boundary. This mode cannot promise a dollar cap. Token fields vary by provider and are diagnostic only. Validate each adapter against your installed version before relying on its output.
+
+## Analyze a saved run offline
+
+From the repository root, point `analyze` at a directory created by `benchmark --agents`. The commands below make no provider calls and need no login. They also work with the original six-file, two-agent layout from 0.1.0-rc.3.
+
+```powershell
+node dist/src/cli.js analyze .\reports-trial
+node dist/src/cli.js analyze .\reports-trial --format html --out trial-analysis.html
+node dist/src/cli.js analyze .\reports-trial --format json
+```
+
+The reader uses `plan.json`, `events.jsonl`, `summary.json` and each candidate's paired study JSON. It reconstructs the rotating order, matches pending and terminal events, and reconciles attempts and outcomes with the studies and summary. It never runs a stored command, loads a custom profile, or uses existing HTML or cached analysis files as evidence. An unresolved call or mismatch exits 2 without writing a report. Preserve the original evidence and investigate the journal before considering another paid run.
+
+Use original machine-generated files. Each must be a regular UTF-8 file up to 1 MiB, with no symlink at the filename. An initial BOM, CRLF, and JSON indentation are supported. The reader expects the writer's identifiers, integer formatting, and string escaping. It rejects duplicate keys, rounded numeric encodings and unrecognized fields. The checks establish internal consistency only. A coordinated rewrite of the evidence, an incorrect timer or an inaccurate provider counter can still pass.
+
+### Interpreting the report
+
+- **Time** includes CLI startup, provider and network delays, parsing, grading and cleanup. It sums per-call time. Total run wall time can include additional journal and reporting work.
+- **Percent change** uses 100 × (candidate − baseline) / baseline. A negative value means lower. Missing data and a zero denominator produce an unknown percentage.
+- **Paired counts** use tasks completed by both agents. A gain is a failed task that passed, and a regression is a passed task that failed. Timing comparisons include completed wrong answers.
+- **Sensitivity** removes the task with the largest absolute time gap from both totals, choosing the first such task on ties. This is a diagnostic. The headline always includes that task.
+- **Incomplete work** suppresses the affected agent's totals and time statistics. A missing token count suppresses only the token total when all tasks finished. Measured zeroes are preserved. A coherent run with a stopped provider can still be analyzed successfully.
+- **Scope** is one observation per assigned question at most. Token semantics vary by adapter. Time and token differences alone cannot establish savings or general coding quality. Requested names may differ from resolved model identities.
+
+The full JSON and HTML retain requested agent names. Review both before sharing. For an invented example with a gain and a regression, run `node dist/src/cli.js analyze --demo`.

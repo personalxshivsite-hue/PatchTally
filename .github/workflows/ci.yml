@@ -33,7 +33,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run tests
         run: npm test
@@ -54,3 +54,36 @@ jobs:
 
       - name: Verify packed package from a clean install
         run: node scripts/verify-package.mjs "${{ steps.pack.outputs.tarball }}"
+
+  native:
+    name: Rust and Node parity / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify Windows CLI behavior
+        if: runner.os == 'Windows'
+        run: npm test
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path native/Cargo.toml --check
+      - name: Check Rust warnings
+        run: cargo clippy --manifest-path native/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Test native code and compare both engines
+        run: npm run test:native
+      - name: Save standalone inspector for this commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: patchtally-native-${{ runner.os }}-${{ runner.arch }}
+          path: native/target/release/patchtally-native${{ runner.os == 'Windows' && '.exe' || '' }}
+          if-no-files-found: error
+          retention-days: 14

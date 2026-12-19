@@ -7,7 +7,7 @@ const MAX_ATTEMPTS_PER_RUN = 100;
 const MAX_TOTAL_ATTEMPTS = 10_000;
 const MAX_COST_MICROS = 1_000_000_000_000_000;
 const MAX_REVIEW_SECONDS = 31_536_000;
-const MAX_TOKENS = 1_000_000_000_000;
+export const MAX_TOKENS = 1_000_000_000_000;
 
 type RecordValue = Record<string, unknown>;
 

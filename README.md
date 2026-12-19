@@ -1,17 +1,19 @@
 # PatchTally
 
-**Did the extra agents earn their keep?** Compare two coding workflows on the same tasks. Count failed attempts, spot regressions and see how much human review each workflow needed.
+**Did the extra agents earn their keep?** Compare coding workflows on matched tasks. Count failures and retries, find regressions hidden by equal scores, and see where time and tokens went.
 
-[Quick start](#quick-start) · [Study format](docs/format.md) · [Decision rules](docs/method.md) · [Codex accounting](docs/codex.md) · [CI guide](docs/ci.md) · [Contribute](CONTRIBUTING.md)
+PatchTally runs locally. The TypeScript CLI uses Node.js for agent adapters, paired reports and a SQLite budget ledger. An optional Rust executable streams large Codex logs.
+
+[Quick start](#quick-start) · [Saved runs](#analyze-a-saved-run) · [Rust measurements](docs/performance.md) · [Study format](docs/format.md) · [Decision rules](docs/method.md) · [Codex accounting](docs/codex.md) · [CI guide](docs/ci.md) · [Contribute](CONTRIBUTING.md)
 
 ![PatchTally offline report comparing ten synthetic fixes](docs/report.png)
 
 ## Quick start
 
-Use Node.js 22.13+ or 24 and npm from the repository root. No API key or runtime dependencies are required.
+Use Node.js 22.13+ or 24 and npm from the repository root. The offline demo needs no login, paid quota or Rust installation.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm test
 npm run demo
 node dist/src/cli.js demo --format html --out report.html
@@ -45,6 +47,19 @@ Open `reports-trial/index.html` to see passes, errors and links to each paired r
 
 Available adapters cover Grok Build, Codex, Claude Code, Gemini CLI, OpenCode, Qwen Code, GitHub Copilot CLI, Cursor Agent, Aider with Ollama, Ollama and a custom executable. These integrations are experimental. Automated tests use local fixtures and subprocess doubles. Installed versions, model availability, login and provider-specific billing require local validation.
 
+## Analyze a saved run
+
+Run `analyze` on a directory saved by `benchmark --agents`. It checks the plan, event order, summary and paired studies, then shows individual outcomes, medians, token counts and how the largest timing gap affected the result. No agents are launched. New runs also save `analysis.html` and `analysis.json` automatically.
+
+```sh
+node dist/src/cli.js analyze reports-trial
+node dist/src/cli.js analyze reports-trial --format html --out trial-analysis.html
+```
+
+For an offline example, try `node dist/src/cli.js analyze --demo --format html --out analysis-demo.html`. Both illustrative agents pass four questions, yet the candidate fails one the baseline passed. [Read how the checks work](docs/agents.md#analyze-a-saved-run-offline).
+
+![Synthetic paired report highlighting a regression despite equal pass counts](docs/analysis.png)
+
 ## Compare your own workflows
 
 1. Choose a fixed set of tasks before running either configuration. Keep the commit, environment, independent checks and review standard identical. Change one factor, such as the maximum number of workers.
@@ -68,7 +83,16 @@ Try the [executable benchmark](docs/benchmark.md) for a local example with actua
 node dist/src/cli.js inspect examples/rollout.ndjson
 ```
 
-Replace the synthetic example path with a Codex rollout JSONL file. This separate diagnostic reads one selected local file. It cannot establish complete parent and child billing, attribute a subscription quota or decide whether a patch passed. See [supported records](docs/codex.md). Input files must be regular UTF-8 files up to 64 MiB.
+Replace the synthetic example path with a Codex rollout JSONL file. This separate diagnostic reads one selected local file. It cannot establish complete parent and child billing, attribute a subscription quota or decide whether a patch passed. See [supported records](docs/codex.md). Both inspectors stream regular UTF-8 files above 64 MiB and limit each physical line to 8 MiB.
+
+With Rust and Cargo installed, you can opt into the native engine. The CLI defaults to Node and never downloads binaries at runtime.
+
+```sh
+npm run build:native
+node dist/src/cli.js inspect examples/rollout.ndjson --engine rust
+```
+
+On a synthetic 1.03 GiB Linux test, median inspection took 8.97 s with streaming Node and 6.25 s with standalone Rust. See [raw results, limitations and reproduction](docs/performance.md) and [Windows instructions](docs/codex.md#build-the-optional-rust-engine).
 
 ## Run and audit an experiment
 
@@ -93,7 +117,7 @@ node dist/src/cli.js budget examples/budget.json
 
 Offline commands analyze supplied records. The explicit live benchmark starts the selected executables. PatchTally cannot verify the origin of a study. Its deterministic decisions describe the observed sample. They cannot establish statistical equivalence or predict future model performance.
 
-Reports omit supplied identifiers but retain numeric measurements and outcomes. Review exports before sharing. Keep private studies outside your checkout. See [security guidance](SECURITY.md).
+The compare command masks study identifiers. Matrix summaries and analysis reports retain requested agent names, numeric measurements and outcomes. Review exports before sharing. Keep private studies outside your checkout. See [security guidance](SECURITY.md).
 
 ## Development
 
@@ -102,6 +126,8 @@ npm run build
 npm test
 npm pack
 ```
+
+Use `npm run test:native` in a checkout with Rust installed to run the Rust tests and compare both inspectors across shared fixtures.
 
 The package provides the `patchtally` executable when installed. Run `patchtally --help` for options. The CLI is the supported interface.
 

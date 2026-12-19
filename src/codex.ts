@@ -1,3 +1,5 @@
+import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
+
 /**
  * Read-only, privacy-preserving accounting for a single Codex rollout JSONL.
  * The returned value intentionally contains no source text, paths, prompts,
@@ -192,40 +194,78 @@ function publicTotals(usage: PartialUsage): CodexTokenTotals {
   };
 }
 
-function sumDeltas(usages: PartialUsage[]): PartialUsage {
-  const result: PartialUsage = {};
-  for (const counter of counterNames) {
-    if (usages.every((usage) => usage[counter] !== undefined)) {
-      const total = usages.reduce((sum, usage) => sum + usage[counter]!, 0);
-      if (Number.isSafeInteger(total)) result[counter] = total;
-    }
-  }
-  return result;
+const maxLineBytes = 8 * 1024 * 1024;
+const maxTurnBytes = 8 * 1024 * 1024;
+const maxTurnIds = 100_000;
+
+// A short string sliced from parsed JSON can otherwise retain a whole line.
+// Copy UTF-16 code units exactly, including escaped unpaired surrogates.
+function copyId(id: string): string {
+  return Buffer.from(id, "utf16le").toString("utf16le");
 }
 
-/**
- * Inspect one Codex rollout JSONL string without retaining or returning its
- * contents. Cumulative snapshots are authoritative; last-token deltas are
- * combined only when their turn IDs make each record independently identifiable.
- * Last-usage reports are always marked incomplete because they are not session
- * totals.
- */
-export function inspect(text: string): CodexInspection {
+function accumulator() {
   const issues = new Set<CodexInspectionIssue>();
-  const sessionIds = new Set<string>();
-  const snapshots: PartialUsage[] = [];
-  const deltas: Array<{ usage: PartialUsage; turnId?: string }> = [];
+  let firstSession: string | undefined;
+  let sessionCount: 0 | 1 | 2 = 0;
+  const previous: PartialUsage = {};
+  let latest: PartialUsage | undefined;
+  let snapshotCount = 0;
+  let deltaCount = 0;
+  let sum: PartialUsage = {};
+  const turnIds = new Set<string>();
+  let turnBytes = 0;
+  let overLimit = false;
   let lines = 0;
   let records = 0;
   let malformedLines = 0;
   let tokenCountEvents = 0;
-  let hasSnapshotMode = false;
-  let hasDeltaMode = false;
-  let missingUsageEvent = false;
-  let invalidCounters = false;
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    if (rawLine.trim().length === 0) continue;
+  function addSession(id: string | undefined) {
+    if (!id || sessionCount === 2) return;
+    if (sessionCount === 0) {
+      firstSession = copyId(id);
+      sessionCount = 1;
+    } else if (id !== firstSession) {
+      sessionCount = 2;
+      firstSession = undefined;
+    }
+  }
+
+  function addDelta(usage: PartialUsage, id: string | undefined) {
+    if (overLimit) return;
+    if (id && !turnIds.has(id)) {
+      turnBytes += Buffer.byteLength(id);
+      if (turnIds.size === maxTurnIds || turnBytes > maxTurnBytes) {
+        // A later snapshot makes turn IDs irrelevant. Defer failure until EOF.
+        overLimit = true;
+        turnIds.clear();
+        return;
+      }
+      turnIds.add(copyId(id));
+    }
+    if (deltaCount === 1) {
+      sum = usage;
+      return;
+    }
+    // Only counters present and safe across every report can be summed.
+    for (const counter of counterNames) {
+      const before = sum[counter];
+      const next = usage[counter];
+      if (
+        before === undefined ||
+        next === undefined ||
+        !Number.isSafeInteger(before + next)
+      ) {
+        delete sum[counter];
+      } else {
+        sum[counter] = before + next;
+      }
+    }
+  }
+
+  function accept(rawLine: string) {
+    if (rawLine.trim().length === 0) return;
     lines += 1;
 
     let parsed: unknown;
@@ -233,148 +273,196 @@ export function inspect(text: string): CodexInspection {
       parsed = JSON.parse(rawLine) as unknown;
     } catch {
       malformedLines += 1;
-      continue;
+      return;
     }
     if (!isObject(parsed)) {
       malformedLines += 1;
-      continue;
+      return;
     }
     records += 1;
 
-    if (typeof parsed.session_id === "string") {
-      const id = nonEmptyString(parsed.session_id);
-      if (id) sessionIds.add(id);
-    }
-    const payload = isObject(parsed.payload) ? parsed.payload : undefined;
-    if (parsed.type === "session_meta" && payload) {
-      const id =
-        nonEmptyString(payload.id) ?? nonEmptyString(payload.session_id);
-      if (id) sessionIds.add(id);
-    }
-    if (payload) {
-      const id = nonEmptyString(payload.session_id);
-      if (id) sessionIds.add(id);
+    addSession(nonEmptyString(parsed.session_id));
+    if (isObject(parsed.payload)) {
+      if (parsed.type === "session_meta") {
+        addSession(nonEmptyString(parsed.payload.id));
+      }
+      addSession(nonEmptyString(parsed.payload.session_id));
     }
 
     const tokenPayload = tokenCountPayload(parsed);
-    if (!tokenPayload) continue;
+    if (!tokenPayload) return;
     tokenCountEvents += 1;
 
     const info = isObject(tokenPayload.info) ? tokenPayload.info : tokenPayload;
     const totalResult = readUsage(info.total_token_usage);
     const lastResult = readUsage(info.last_token_usage);
-    invalidCounters ||= totalResult.invalid || lastResult.invalid;
+    if (totalResult.invalid || lastResult.invalid)
+      issues.add("invalid_counters");
 
     if (totalResult.usage) {
-      hasSnapshotMode = true;
-      snapshots.push(totalResult.usage);
-    }
-    if (lastResult.usage) {
-      hasDeltaMode = true;
-      deltas.push({
-        usage: lastResult.usage,
-        turnId: getTurnId(parsed, tokenPayload),
-      });
-    }
-    if (!totalResult.usage && !lastResult.usage) missingUsageEvent = true;
-  }
-
-  if (malformedLines > 0) issues.add("malformed_json");
-  if (sessionIds.size === 0) issues.add("missing_session_id");
-  if (sessionIds.size > 1) issues.add("mixed_sessions");
-  if (tokenCountEvents === 0) issues.add("no_usage");
-  if (missingUsageEvent) issues.add("incomplete_usage");
-  // `last_token_usage` describes a latest model request, not a cumulative
-  // session/turn total. Keep identifiable observations, but never call them
-  // complete session accounting without cumulative snapshots.
-  if (hasDeltaMode && !hasSnapshotMode) issues.add("incomplete_usage");
-  if (invalidCounters) issues.add("invalid_counters");
-  if (
-    hasSnapshotMode &&
-    hasDeltaMode &&
-    snapshots.length !== tokenCountEvents
-  ) {
-    issues.add("mixed_usage_modes");
-  }
-
-  let source: CodexUsageSource = "none";
-  let usage: PartialUsage = {};
-  let decreasingCounters = false;
-
-  if (hasSnapshotMode && snapshots.length > 0) {
-    source = "cumulative_snapshot";
-    const previous: PartialUsage = {};
-    for (const current of snapshots) {
+      if (!latest) turnIds.clear();
+      latest = totalResult.usage;
+      snapshotCount++;
       for (const counter of counterNames) {
         const before = previous[counter];
-        const after = current[counter];
-        if (after !== undefined) previous[counter] = after;
-        if (before !== undefined && after !== undefined && after < before) {
-          decreasingCounters = true;
+        const after = latest[counter];
+        if (after === undefined) continue;
+        if (before !== undefined && after < before) {
+          issues.add("decreasing_counters");
         }
+        previous[counter] = after;
       }
     }
-    usage = snapshots[snapshots.length - 1]!;
-  } else if (hasDeltaMode && deltas.length > 0) {
-    source = "last_usage_reports";
-    if (deltas.length === 1) {
-      usage = deltas[0]!.usage;
-    } else {
-      const turnIds = deltas.map((delta) => delta.turnId);
-      const allDistinctTurnIds =
-        turnIds.every((id): id is string => id !== undefined) &&
-        new Set(turnIds).size === turnIds.length;
-      if (allDistinctTurnIds) {
-        usage = sumDeltas(deltas.map((delta) => delta.usage));
-      } else {
+    if (lastResult.usage) {
+      deltaCount++;
+      if (!latest) addDelta(lastResult.usage, getTurnId(parsed, tokenPayload));
+    } else if (!totalResult.usage) {
+      issues.add("incomplete_usage");
+    }
+  }
+
+  function finish(): CodexInspection {
+    if (malformedLines > 0) issues.add("malformed_json");
+    if (sessionCount === 0) issues.add("missing_session_id");
+    if (sessionCount === 2) issues.add("mixed_sessions");
+    if (tokenCountEvents === 0) issues.add("no_usage");
+
+    let source: CodexUsageSource = "none";
+    let usage: PartialUsage = {};
+    if (latest) {
+      source = "cumulative_snapshot";
+      usage = latest;
+      if (deltaCount && snapshotCount !== tokenCountEvents) {
+        issues.add("mixed_usage_modes");
+      }
+    } else if (deltaCount) {
+      if (overLimit) throw Error("Turn ID limit exceeded");
+      source = "last_usage_reports";
+      issues.add("incomplete_usage");
+      if (deltaCount > 1 && turnIds.size !== deltaCount) {
         issues.add("ambiguous_last_usage");
+      } else {
+        usage = sum;
       }
     }
+
+    const fatalIssues = new Set<CodexInspectionIssue>([
+      "ambiguous_last_usage",
+      "decreasing_counters",
+      "invalid_counters",
+      "malformed_json",
+      "missing_session_id",
+      "mixed_sessions",
+      "mixed_usage_modes",
+    ]);
+    const fatal = [...issues].some((issue) => fatalIssues.has(issue));
+    if (fatal) {
+      source = source === "none" ? "none" : "unknown";
+      usage = {};
+    }
+
+    const totals = publicTotals(usage);
+    const hasAllTokenFields =
+      totals.inputTokens !== null &&
+      totals.cachedInputTokens !== null &&
+      totals.outputTokens !== null &&
+      totals.reasoningOutputTokens !== null &&
+      totals.totalTokens !== null;
+    if (source !== "none" && !hasAllTokenFields) issues.add("incomplete_usage");
+
+    const complete =
+      !fatal &&
+      tokenCountEvents > 0 &&
+      hasAllTokenFields &&
+      !issues.has("incomplete_usage") &&
+      !issues.has("no_usage");
+
+    return {
+      format: "codex-rollout-jsonl",
+      lines,
+      records,
+      malformedLines,
+      tokenCountEvents,
+      sessionCount,
+      source,
+      complete,
+      issues: issueOrder.filter((issue) => issues.has(issue)),
+      tokens: totals,
+    };
   }
 
-  if (decreasingCounters) issues.add("decreasing_counters");
+  return { accept, finish };
+}
 
-  const fatalIssues = new Set<CodexInspectionIssue>([
-    "ambiguous_last_usage",
-    "decreasing_counters",
-    "invalid_counters",
-    "malformed_json",
-    "missing_session_id",
-    "mixed_sessions",
-    "mixed_usage_modes",
-  ]);
-  const fatal = [...issues].some((issue) => fatalIssues.has(issue));
-  if (fatal) {
-    source = source === "none" ? "none" : "unknown";
-    usage = {};
+/** Inspect one in-memory rollout without creating an array of lines. */
+export function inspect(text: string): CodexInspection {
+  const state = accumulator();
+  let start = 0;
+  while (start < text.length) {
+    const end = text.indexOf("\n", start);
+    state.accept(text.slice(start, end === -1 ? text.length : end));
+    if (end === -1) break;
+    start = end + 1;
   }
+  return state.finish();
+}
 
-  const totals = publicTotals(usage);
-  const hasAllTokenFields =
-    totals.inputTokens !== null &&
-    totals.cachedInputTokens !== null &&
-    totals.outputTokens !== null &&
-    totals.reasoningOutputTokens !== null &&
-    totals.totalTokens !== null;
-  if (source !== "none" && !hasAllTokenFields) issues.add("incomplete_usage");
-
-  const complete =
-    !fatal &&
-    tokenCountEvents > 0 &&
-    hasAllTokenFields &&
-    !issues.has("incomplete_usage") &&
-    !issues.has("no_usage");
-
-  return {
-    format: "codex-rollout-jsonl",
-    lines,
-    records,
-    malformedLines,
-    tokenCountEvents,
-    sessionCount: sessionIds.size === 0 ? 0 : sessionIds.size === 1 ? 1 : 2,
-    source,
-    complete,
-    issues: issueOrder.filter((issue) => issues.has(issue)),
-    tokens: totals,
-  };
+/** Read one regular file, bounding each physical line before UTF-8 decoding. */
+export function inspectFile(path: string): CodexInspection {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const before = fstatSync(fd, { bigint: true });
+    if (!before.isFile()) throw Error("Expected a regular file");
+    const state = accumulator();
+    const chunk = Buffer.allocUnsafe(64 * 1024);
+    let pending: Buffer | undefined;
+    let length = 0;
+    let bytes = 0n;
+    // Strip a BOM only at the beginning of the file, never on later lines.
+    let decoder = new TextDecoder("utf-8", { fatal: true });
+    const subsequent = new TextDecoder("utf-8", {
+      fatal: true,
+      ignoreBOM: true,
+    });
+    while (true) {
+      const count = readSync(fd, chunk, 0, chunk.length, null);
+      if (!count) break;
+      bytes += BigInt(count);
+      if (bytes > before.size) throw Error("Input changed during read");
+      const data = chunk.subarray(0, count);
+      let start = 0;
+      while (start < count) {
+        const lf = data.indexOf(10, start);
+        const end = lf < 0 ? count : lf;
+        if (length + end - start > maxLineBytes) {
+          throw Error("Input line exceeds 8 MiB");
+        }
+        if (length || lf < 0) {
+          pending ??= Buffer.allocUnsafe(maxLineBytes);
+          length += data.copy(pending, length, start, end);
+          if (lf < 0) break;
+        }
+        const line = length
+          ? pending!.subarray(0, length)
+          : data.subarray(start, end);
+        state.accept(decoder.decode(line));
+        decoder = subsequent;
+        length = 0;
+        start = lf + 1;
+      }
+    }
+    if (length) state.accept(decoder.decode(pending!.subarray(0, length)));
+    const after = fstatSync(fd, { bigint: true });
+    if (
+      bytes !== before.size ||
+      after.size !== before.size ||
+      after.mtimeNs !== before.mtimeNs ||
+      after.ctimeNs !== before.ctimeNs
+    ) {
+      throw Error("Input changed during read");
+    }
+    return state.finish();
+  } finally {
+    closeSync(fd);
+  }
 }
