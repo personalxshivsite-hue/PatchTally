@@ -1,0 +1,75 @@
+# PatchTally
+
+**Did the extra agents earn their keep?** Compare two coding workflows on the same tasks. Count failed attempts, spot regressions and see how much human review each workflow needed.
+
+[Quick start](#quick-start) · [Study format](docs/format.md) · [Decision rules](docs/method.md) · [Codex accounting](docs/codex.md) · [CI guide](docs/ci.md) · [Contribute](CONTRIBUTING.md)
+
+![PatchTally offline report comparing ten synthetic fixes](docs/report.png)
+
+## Quick start
+
+Use Node.js 22 or 24 and npm from the repository root. No API key or runtime dependencies are required.
+
+```sh
+npm ci
+npm test
+npm run demo
+node dist/src/cli.js demo --format html --out report.html
+```
+
+Open `report.html` locally. The file is self-contained. Use a new filename each time.
+
+### The five missing failures
+
+The [synthetic demo](examples/demo.json) uses ten matched tasks. Look only at the five both policies solved and the candidate looks 80% cheaper. Include every assignment and the result reverses.
+
+| Measure | Baseline | Candidate |
+| --- | ---: | ---: |
+| Accepted | 9/10 | 5/10 |
+| Total illustrative cost | $100 | $110 |
+| Cost per accepted fix | $11.11 | $22.00 |
+
+The candidate costs **98% more per accepted fix**. Four previously passing tasks failed. PatchTally rejects this candidate even if you change its cost to zero.
+
+## Compare your own workflows
+
+1. Choose a fixed set of tasks before running either configuration. Keep the commit, environment, independent checks and review standard identical. Change one factor, such as the maximum number of workers.
+2. Run both configurations in isolated environments using your existing runner. Rotate execution order. Keep the evaluator outside the agent's writable area.
+3. Copy the [example study](examples/demo.json) and replace all sample values following the [format](docs/format.md). Record every attempt, including retries and timeouts. Set missing measures to `null`. Use one consistent cost basis across both arms. Keep measured review seconds separate from cash costs.
+4. Review the paired evidence, including individual regressions. Keep the original study privately for traceability. Report task numbers follow input order.
+
+```sh
+node dist/src/cli.js compare study.json
+node dist/src/cli.js compare study.json --format markdown --out review.md
+node dist/src/cli.js compare study.json --format json --check
+```
+
+With `--check`, exit 0 means eligible for human review, 1 means reject, and 3 means inconclusive. Invalid input or I/O errors exit 2. Without the flag, a successfully generated report exits 0 regardless of the verdict. Never use the verdict alone to automate rollout.
+
+Try the [executable benchmark](docs/benchmark.md) for a local example with actual behavior checks.
+
+## Inspect a Codex rollout
+
+```sh
+node dist/src/cli.js inspect examples/rollout.ndjson
+```
+
+Replace the synthetic example path with a Codex rollout JSONL file. This separate diagnostic reads one selected local file. It cannot establish complete parent and child billing, attribute a subscription quota or decide whether a patch passed. See [supported records](docs/codex.md). Input files must be regular UTF-8 files up to 64 MiB.
+
+## Trust boundaries
+
+PatchTally analyzes supplied records. It does not launch agents, verify the origin of a study or execute repository instructions. Its deterministic decisions describe the observed sample. They cannot establish statistical equivalence or predict future model performance.
+
+Reports omit supplied identifiers but retain numeric measurements and outcomes. Review exports before sharing. Keep private studies outside your checkout. See [security guidance](SECURITY.md).
+
+## Development
+
+```sh
+npm run build
+npm test
+npm pack
+```
+
+The package provides the `patchtally` executable when installed. Run `patchtally --help` for options. The CLI is the supported interface.
+
+Licensed under [Apache 2.0](LICENSE).

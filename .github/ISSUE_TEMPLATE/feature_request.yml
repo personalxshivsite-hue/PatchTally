@@ -1,0 +1,37 @@
+name: Feature request
+description: Propose a focused improvement to PatchTally.
+title: "feature: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start with the user problem and a concrete example. PatchTally reports evidence from supplied studies; it should not imply that lower cost alone means a better result.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      placeholder: Describe who needs this and what they cannot do today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Include a CLI example or sample input/output if useful.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and trade-offs
+      description: What evidence would show this works? Mention effects on correctness, reproducibility, privacy, or compatibility.
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: I checked for an existing issue or documented behavior covering this request.
+          required: true

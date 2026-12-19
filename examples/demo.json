@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "commit": "constructed-e03-example",
+  "evaluator": "e03",
+  "environment": "synthetic",
+  "baseline": "baseline",
+  "candidate": "candidate",
+  "tasks": [
+    {
+      "id": "task-01",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 2000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-02",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 2000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-03",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 2000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-04",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 2000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-05",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 2000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-06",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "failed",
+        "attempts": [
+          {
+            "costMicros": 20000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-07",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "failed",
+        "attempts": [
+          {
+            "costMicros": 20000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-08",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "failed",
+        "attempts": [
+          {
+            "costMicros": 20000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-09",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "failed",
+        "attempts": [
+          {
+            "costMicros": 20000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "task-10",
+      "baseline": {
+        "status": "failed",
+        "attempts": [
+          {
+            "costMicros": 10000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "failed",
+        "attempts": [
+          {
+            "costMicros": 20000000,
+            "reviewSeconds": null,
+            "tokens": null
+          }
+        ]
+      }
+    }
+  ]
+}
