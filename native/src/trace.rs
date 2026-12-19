@@ -59,15 +59,7 @@ pub fn matrix(
             let _ = providers::build(name, &format!("Use no tools. {prompt}"), custom, None)?;
         }
     }
-    let mut builder = std::fs::DirBuilder::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder
-        .create(out)
-        .map_err(|_| "Expected a new output directory")?;
+    crate::io_util::new_run_dir(out)?;
     let meta: Vec<_> = names
         .iter()
         .zip(&labels)

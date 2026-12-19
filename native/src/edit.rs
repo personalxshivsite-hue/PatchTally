@@ -492,15 +492,7 @@ pub fn run(plan: &Value, out: &Path, max_calls: usize) -> Result<Value> {
     let p: Plan = serde_json::from_value(plan.clone()).map_err(|_| INVALID)?;
     p.validate(max_calls, true)?;
     let base = source(&p)?;
-    let mut builder = fs::DirBuilder::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder
-        .create(out)
-        .map_err(|_| "expected a new output directory")?;
+    crate::io_util::new_run_dir(out)?;
     let patches = out.join("patches");
     fs::create_dir(&patches).map_err(|_| IO)?;
     let mut journal = File::create_new(out.join("journal.jsonl")).map_err(|_| IO)?;

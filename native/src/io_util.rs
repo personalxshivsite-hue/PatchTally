@@ -100,6 +100,17 @@ pub fn read(path: &Path, limit: u64, artifact: bool) -> Result<Vec<u8>, String> 
 pub fn input(path: &str) -> Result<Value, String> {
     json(&read(Path::new(path), 64 * 1024 * 1024, false)?)
 }
+/// Refuse existing run directories on every platform, including empty ones.
+pub fn new_run_dir(path: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    let result = {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new().mode(0o700).create(path)
+    };
+    #[cfg(not(unix))]
+    let result = std::fs::create_dir(path);
+    result.map_err(|_| "Expected a new output directory".to_string())
+}
 pub fn create(path: &Path) -> Result<File, String> {
     let mut opts = OpenOptions::new();
     #[cfg(unix)]
