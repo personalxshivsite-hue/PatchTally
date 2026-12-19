@@ -27,6 +27,7 @@ function json(path: string) {
   }
 }
 
+import { matrix, providers } from "./matrix.js";
 const help = `PatchTally • Compare coding-agent outcomes
 
   patchtally demo [options]
@@ -35,6 +36,8 @@ const help = `PatchTally • Compare coding-agent outcomes
   patchtally route|reconcile|budget INPUT.json [--out FILE]
   patchtally benchmark PLAN.json --live --out NEW.json
   patchtally ledger init|status|reserve|settle DATABASE [ID] [MICROS]
+  patchtally benchmark --agents A,B[,C] --max-calls N --live --out NEW_DIR [--custom PROFILE.json]
+  Agents: ${Object.keys(providers).join(",")},custom. Use agent=model to pin a model.
   patchtally doctor
 
   --format text|json|markdown|html    Comparison output (default text)
@@ -70,7 +73,9 @@ function summary(r: Report, markdown: boolean) {
   const header =
     "PatchTally / " +
     r.verdict.toUpperCase() +
-    (r.study.synthetic ? " / SYNTHETIC" : "");
+    (r.study.synthetic
+      ? " / SYNTHETIC"
+      : " / " + (r.study.costBasis ?? "unverified basis"));
   const metrics: [string, keyof Metrics][] = [
     ["Accepted", "accepted"],
     ["Critical", "critical"],
@@ -140,6 +145,27 @@ async function main(args: string[]) {
       JSON.parse(read(new URL("../../examples/demo.json", import.meta.url))),
     );
     console.log("Node " + process.version + " · demo validated · offline mode");
+    return;
+  }
+  if (cmd === "benchmark" && args[0] === "--agents") {
+    if (
+      (args.length !== 7 && args.length !== 9) ||
+      args[2] !== "--max-calls" ||
+      args[4] !== "--live" ||
+      args[5] !== "--out" ||
+      (args.length === 9 && args[7] !== "--custom")
+    )
+      throw Error(
+        "Expected --agents A,B --max-calls N --live --out NEW_DIR [--custom PROFILE.json]",
+      );
+    const result = matrix(
+      args[1],
+      args[6],
+      Number(args[3]),
+      args.length === 9 ? json(args[8]) : undefined,
+    );
+    console.log(JSON.stringify(result, null, 2));
+    if (result.agents.some((a) => a.incomplete)) process.exitCode = 3;
     return;
   }
   if (cmd === "benchmark") {

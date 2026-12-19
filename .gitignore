@@ -7,3 +7,4 @@ reports/
 *.sqlite*
 *.db
 *.db-*
+reports-*/

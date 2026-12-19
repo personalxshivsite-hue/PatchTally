@@ -48,3 +48,5 @@ must be analyzed separately until a trustworthy relationship and attribution
 contract is available.
 
 When input, output and total are all present, this adapter requires total to equal input plus output. A mismatch invalidates the counters.
+
+The completeness flag concerns the fields in the supplied stream. A file cut off after a valid snapshot may still be missing later work. Check session termination separately before using a total for decisions.

@@ -104,3 +104,24 @@ test("offline command examples run through the CLI", () => {
   }
   assert.equal(run("benchmark", "examples/live.json").status, 2);
 });
+
+test("non-synthetic studies need a common provider basis for review", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "pt-basis-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "study.json");
+  const data = JSON.parse(readFileSync("examples/demo.json", "utf8"));
+  data.synthetic = false;
+  data.tasks = data.tasks.slice(0, 1);
+  for (const side of ["baseline", "candidate"])
+    data.tasks[0][side].attempts[0].reviewSeconds = 3;
+  for (const [basis, status] of [
+    [undefined, 3],
+    ["estimate", 3],
+    ["provider", 0],
+    ["quota", 2],
+  ]) {
+    data.costBasis = basis;
+    writeFileSync(file, JSON.stringify(data));
+    assert.equal(run("compare", file, "--check").status, status);
+  }
+});

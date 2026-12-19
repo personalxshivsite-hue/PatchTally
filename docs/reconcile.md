@@ -54,3 +54,5 @@ Validation throws `TypeError` for malformed input. Valid but incomplete or
 conflicting data returns a report with `complete: false` and issue codes such
 as `provider_conflicts`, `unknown_local_estimates`, or
 `unmatched_provider_ids`. No request IDs are included in the result.
+
+Use a separate reconciliation input per provider, account and currency. IDs are matched within one file. Reusing request IDs across providers can otherwise pair unrelated charges.

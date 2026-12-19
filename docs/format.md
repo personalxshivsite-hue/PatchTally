@@ -45,3 +45,5 @@ PatchTally accepts a version 1 study as JSON. A study compares a baseline run an
 - Arrays must be dense and have no extra properties when passed as JavaScript values. Objects must be plain objects with exactly the documented enumerable data fields.
 
 Keep identifiers short and non-sensitive. Do not put prompts, source code, file paths, repository URLs, credentials, or personal information in identifiers or attempt fields. The format deliberately has no free-text field.
+
+Baseline and candidate identifiers must differ. An optional top-level `costBasis` field declares one common basis for every amount in both arms. Use `provider` only for reconciled USD charges or `estimate` for a consistent estimation method. Never mix estimates and provider charges, subscriptions or quota percentages. Keep the price source, dates and request mapping privately. An absent or estimated basis prevents a real study from receiving a review verdict. The declaration is caller supplied and cannot verify a billing source by itself.

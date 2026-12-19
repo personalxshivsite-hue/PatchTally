@@ -31,6 +31,20 @@ The [synthetic demo](examples/demo.json) uses ten matched tasks. Look only at th
 
 The candidate costs **98% more per accepted fix**. Four previously passing tasks failed. PatchTally rejects this candidate even if you change its cost to zero.
 
+## Compare Grok, Codex and other CLIs
+
+[Multi-agent guide](docs/agents.md) · [Custom CLI profiles](docs/custom.md)
+
+After installing and signing in to the two CLIs, run this opt-in smoke benchmark. It consumes account usage and can incur charges. Use a trusted, isolated environment. The five built-in JavaScript questions run once per agent.
+
+```sh
+node dist/src/cli.js benchmark --agents grok,codex --max-calls 10 --live --out reports-trial
+```
+
+Open `reports-trial/index.html` to see passes, errors and links to each paired report. Use a fresh directory for every run.
+
+Available adapters cover Grok Build, Codex, Claude Code, Gemini CLI, OpenCode, Qwen Code, GitHub Copilot CLI, Cursor Agent, Aider with Ollama, Ollama and a custom executable. These integrations are experimental. Automated tests use local fixtures and subprocess doubles. Installed versions, model availability, login and provider-specific billing require local validation.
+
 ## Compare your own workflows
 
 1. Choose a fixed set of tasks before running either configuration. Keep the commit, environment, independent checks and review standard identical. Change one factor, such as the maximum number of workers.
@@ -77,7 +91,7 @@ node dist/src/cli.js budget examples/budget.json
 
 ## Trust boundaries
 
-Offline commands analyze supplied records. Only the explicit live benchmark starts Codex. PatchTally cannot verify the origin of a study. Its deterministic decisions describe the observed sample. They cannot establish statistical equivalence or predict future model performance.
+Offline commands analyze supplied records. The explicit live benchmark starts the selected executables. PatchTally cannot verify the origin of a study. Its deterministic decisions describe the observed sample. They cannot establish statistical equivalence or predict future model performance.
 
 Reports omit supplied identifiers but retain numeric measurements and outcomes. Review exports before sharing. Keep private studies outside your checkout. See [security guidance](SECURITY.md).
 

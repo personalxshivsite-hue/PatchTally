@@ -267,8 +267,7 @@ export function reconcile(input: unknown): Reconciliation {
   let conflictIds = 0;
   let comparableIds = 0;
   let differingIds = 0;
-  let comparableDifference = 0;
-  let differenceOverflow = false;
+  let comparableDifference = 0n;
 
   for (const id of ids) {
     const providerState = provider.byId.get(id);
@@ -289,9 +288,7 @@ export function reconcile(input: unknown): Reconciliation {
       ) {
         comparableIds += 1;
         const difference = providerState.amount - localState.amount;
-        comparableDifference += difference;
-        if (!Number.isSafeInteger(comparableDifference))
-          differenceOverflow = true;
+        comparableDifference += BigInt(difference);
         if (difference !== 0) differingIds += 1;
       }
     } else if (providerState) {
@@ -312,6 +309,9 @@ export function reconcile(input: unknown): Reconciliation {
   if (localTotal.unknown > 0) issues.add("unknown_local_estimates");
   if (providerOnlyIds > 0) issues.add("unmatched_provider_ids");
   if (localOnlyIds > 0) issues.add("unmatched_local_ids");
+  const differenceOverflow = !Number.isSafeInteger(
+    Number(comparableDifference),
+  );
   if (providerTotal.overflow || localTotal.overflow || differenceOverflow) {
     issues.add("aggregate_overflow");
   }
@@ -347,7 +347,9 @@ export function reconcile(input: unknown): Reconciliation {
     providerTotalMicros: providerTotal.total,
     localEstimateTotalMicros: localTotal.total,
     comparableDifferenceMicros:
-      differenceOverflow || comparableIds === 0 ? null : comparableDifference,
+      differenceOverflow || comparableIds === 0
+        ? null
+        : Number(comparableDifference),
     complete,
     issues: issueOrder.filter((issue) => issues.has(issue)),
   };

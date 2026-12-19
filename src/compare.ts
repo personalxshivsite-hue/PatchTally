@@ -112,5 +112,13 @@ export function compare(study: Study): Report {
     }
   }
 
+  if (
+    !study.synthetic &&
+    verdict === "review" &&
+    study.costBasis !== "provider"
+  ) {
+    verdict = "inconclusive";
+    reasons.push("review requires provider charges on both sides");
+  }
   return { study, baseline, candidate, regressions, gains, verdict, reasons };
 }

@@ -1,21 +1,13 @@
-import { spawnSync } from "node:child_process";
-import {
-  mkdtempSync,
-  rmSync,
-  openSync,
-  closeSync,
-  writeFileSync,
-  fsyncSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { execute, journal } from "./execute.js";
+import { openSync, closeSync, writeFileSync, fsyncSync } from "node:fs";
+
 import { tasks, grade } from "./grade.js";
 import { route } from "./route.js";
 import type { Study, Run } from "./types.js";
 
 type Policy = ReturnType<typeof route>;
 type Dispatch = (policy: Policy, prompt: string) => string;
-export function decode(text: string, id: string): Run {
+export function parseCodex(text: string) {
   const events = text
     .trim()
     .split(/\r?\n/)
@@ -41,47 +33,40 @@ export function decode(text: string, id: string): Run {
     Number.isSafeInteger(a + b)
       ? a + b
       : null;
+  return { answer: messages.at(-1).item.text as string, tokens };
+}
+export function decode(text: string, id: string): Run {
+  const { answer, tokens } = parseCodex(text);
   return {
-    status: grade(id, messages.at(-1).item.text) ? "accepted" : "failed",
+    status: grade(id, answer) ? "accepted" : "failed",
     attempts: [{ tokens, costMicros: null, reviewSeconds: null }],
   };
 }
 
+export function codexCall(prompt: string, model?: string, effort?: string) {
+  return {
+    command: "codex",
+    args: [
+      "exec",
+      "--json",
+      "--ignore-user-config",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "--disable",
+      "multi_agent",
+      "--sandbox",
+      "read-only",
+      ...(model ? ["-m", model] : []),
+      ...(effort ? ["-c", 'model_reasoning_effort="' + effort + '"'] : []),
+      "-",
+    ],
+    stdin: prompt,
+  };
+}
 function codex(policy: Policy, prompt: string) {
-  const cwd = mkdtempSync(join(tmpdir(), "patchtally-"));
-  try {
-    const result = spawnSync(
-      "codex",
-      [
-        "exec",
-        "--json",
-        "--ignore-user-config",
-        "--ephemeral",
-        "--skip-git-repo-check",
-        "--disable",
-        "multi_agent",
-        "--sandbox",
-        "read-only",
-        "-m",
-        policy.model,
-        "-c",
-        'model_reasoning_effort="' + policy.effort + '"',
-        "-",
-      ],
-      {
-        cwd,
-        input: "Use no tools. " + prompt,
-        encoding: "utf8",
-        timeout: 90000,
-        killSignal: "SIGKILL",
-        maxBuffer: 4 * 1024 * 1024,
-      },
-    );
-    if (result.status !== 0 || result.error) throw Error("Codex unavailable");
-    return result.stdout;
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
+  return execute(
+    codexCall("Use no tools. " + prompt, policy.model, policy.effort),
+  );
 }
 
 export function benchmark(
@@ -120,15 +105,19 @@ export function benchmark(
     })),
   };
   const fd = openSync(output, "wx", 0o600);
+  let log: ReturnType<typeof journal> | undefined;
   let calls = 0,
     failed = false;
   try {
+    log = journal(output + ".events.jsonl");
     outer: for (const [i, t] of tasks.entries()) {
       const order: ("baseline" | "candidate")[] = ["baseline", "candidate"];
       if (i % 2) order.reverse();
       for (const arm of order) {
         if (calls >= maxCalls) throw Error("Dispatch limit exceeded");
         calls++;
+        const key = { call: calls, arm, task: t.id };
+        log.record({ ...key, state: "pending" });
         try {
           study.tasks[i][arm] = decode(dispatch(policies[arm], t.prompt), t.id);
         } catch {
@@ -137,15 +126,18 @@ export function benchmark(
             tokens: null,
             reviewSeconds: null,
           });
+          log.record({ ...key, state: "incomplete" });
           failed = true;
           break outer;
         }
+        log.record({ ...key, state: "finished", run: study.tasks[i][arm] });
       }
     }
     writeFileSync(fd, JSON.stringify(study, null, 2) + "\n");
     fsyncSync(fd);
   } finally {
     closeSync(fd);
+    log?.close();
   }
   return { calls, failed };
 }

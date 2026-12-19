@@ -15,6 +15,7 @@ export interface Pair {
 export interface Study {
   version: 1;
   synthetic: boolean;
+  costBasis?: "provider" | "estimate";
   commit: string;
   evaluator: string;
   environment: string;

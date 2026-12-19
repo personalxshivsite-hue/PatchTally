@@ -303,12 +303,12 @@ export function inspect(text: string): CodexInspection {
 
   if (hasSnapshotMode && snapshots.length > 0) {
     source = "cumulative_snapshot";
-    for (let index = 1; index < snapshots.length; index += 1) {
-      const previous = snapshots[index - 1]!;
-      const current = snapshots[index]!;
+    const previous: PartialUsage = {};
+    for (const current of snapshots) {
       for (const counter of counterNames) {
         const before = previous[counter];
         const after = current[counter];
+        if (after !== undefined) previous[counter] = after;
         if (before !== undefined && after !== undefined && after < before) {
           decreasingCounters = true;
         }

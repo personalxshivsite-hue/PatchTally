@@ -207,3 +207,16 @@ test("conflicting totals are unknown", () => {
   assert.ok(result.issues.includes("invalid_counters"));
   assert.equal(result.tokens.totalTokens, null);
 });
+
+test("missing intermediate readings cannot conceal a counter decrease", () => {
+  const result = inspect(
+    jsonl(
+      session(),
+      tokenCount(usage(100, 10, 10, 1)),
+      tokenCount({ output_tokens: 15 }),
+      tokenCount(usage(90, 10, 30, 1)),
+    ),
+  );
+  assert.equal(result.complete, false);
+  assert.ok(result.issues.includes("decreasing_counters"));
+});

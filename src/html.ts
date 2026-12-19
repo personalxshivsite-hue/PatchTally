@@ -230,7 +230,7 @@ export function html(report: Report): string {
         </div>
         <div class="verdict"><span class="verdict-dot" aria-hidden="true"></span>${escapeHtml(verdict)}</div>
       </div>
-      <div class="hero-foot">${taskCount} paired ${taskCount === 1 ? "task" : "tasks"} <span aria-hidden="true">·</span> <span class="synthetic-tag">${study.synthetic ? "Synthetic data" : "Recorded data"}</span></div>
+      <div class="hero-foot">${taskCount} paired ${taskCount === 1 ? "task" : "tasks"} <span aria-hidden="true">·</span> <span class="synthetic-tag">${study.synthetic ? "Synthetic data" : study.costBasis === "provider" ? "Reported charges" : study.costBasis === "estimate" ? "Estimates" : "Unverified basis"}</span></div>
     </section>
 
     <section class="overview" aria-label="Outcome summary">

@@ -17,6 +17,7 @@ export function ledger(args: string[]) {
   }
   if (count === 4 && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(id))
     throw Error("Invalid dispatch ID");
+  if (op !== "init") closeSync(openSync(path, "r+"));
   const db = new DatabaseSync(path);
   try {
     db.exec(

@@ -260,6 +260,19 @@ function main() {
     const doctor = runCli(cliPath, ["doctor"], tempRoot);
     assert.match(doctor, /demo validated/, "doctor should validate packaged demo data");
 
+    if(process.platform!=="win32"){
+      const mock=join(tempRoot,"grok")
+      writeFileSync(mock,"#!"+process.execPath+"\nconsole.log(JSON.stringify({text:'334',stopReason:'end_turn',usage:{total_tokens:10}}))\n",{mode:0o700})
+      const profile=join(tempRoot,"custom.json")
+      writeFileSync(profile,JSON.stringify({command:process.execPath,args:["-e","process.stdin.resume();console.log('334')"]}))
+      const out=join(tempRoot,"trial")
+      const run=spawnSync(process.execPath,[cliPath,"benchmark","--agents","grok,custom","--max-calls","10","--live","--out",out,"--custom",profile],{cwd:tempRoot,env:{PATH:tempRoot},encoding:"utf8"})
+      assert.equal(run.status,0,run.stderr)
+      assert.equal(JSON.parse(run.stdout).calls,10)
+      assert.ok(existsSync(join(out,"index.html")))
+      assert.equal(runCli(cliPath,["compare",join(out,"custom-2.json"),"--format","json"],tempRoot,true).baseline.tokens,50)
+    }
+
     const demoPath = join(packageDir, "examples", "demo.json");
     const compared = runCli(cliPath, ["compare", demoPath, "--format", "json"], tempRoot, true);
     assert.equal(typeof compared.candidate, "object", "compare output should contain candidate metrics");

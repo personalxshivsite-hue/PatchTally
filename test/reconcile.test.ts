@@ -218,3 +218,21 @@ test("returns aggregates only and does not echo request IDs", () => {
 
   assert.equal(JSON.stringify(result).includes(secret), false);
 });
+
+test("net difference is independent of intermediate overflow", () => {
+  const ids = Array.from({ length: 20 }, (_, i) => i);
+  const run = (order: number[]) =>
+    reconcile({
+      version: 1,
+      providerCharges: order.map((i) => ({
+        id: String(i),
+        costMicros: i < 10 ? 1e15 : 0,
+      })),
+      localEstimates: order.map((i) => ({
+        id: String(i),
+        estimatedCostMicros: i < 10 ? 0 : 1e15,
+      })),
+    });
+  assert.equal(run(ids).comparableDifferenceMicros, 0);
+  assert.deepEqual(run(ids), run(ids.sort((a, b) => (a % 10) - (b % 10))));
+});

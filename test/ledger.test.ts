@@ -10,6 +10,7 @@ test("concurrent permits, restart, duplicate prevention, settlement and breach f
   const dir = mkdtempSync(join(tmpdir(), "pt-cap-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = join(dir, "cap.db");
+  assert.throws(() => ledger(["status", db]));
   ledger(["init", db, "100"]);
   assert.throws(() => ledger(["init", db, "200"]));
   const results = await Promise.all(

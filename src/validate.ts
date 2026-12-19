@@ -200,7 +200,9 @@ function parsePair(
 
 /** Validate an untrusted study and return a fresh, allowlisted copy. */
 export function validate(value: unknown): Study {
+  const hasBasis = value != null && Object.hasOwn(value, "costBasis");
   const record = exactRecord(value, "study", [
+    ...(hasBasis ? ["costBasis"] : []),
     "version",
     "synthetic",
     "commit",
@@ -215,6 +217,11 @@ export function validate(value: unknown): Study {
   if (typeof record.synthetic !== "boolean")
     return invalid("study.synthetic", "a boolean");
 
+  const basis = record.costBasis;
+  if (hasBasis && basis !== "provider" && basis !== "estimate")
+    return invalid("study.costBasis", "provider or estimate");
+  if (record.baseline === record.candidate)
+    return invalid("study.candidate", "distinct from baseline");
   const tasks = exactArray(record.tasks, "study.tasks", MAX_TASKS);
   if (tasks.length === 0) return invalid("study.tasks", "a nonempty array");
 
@@ -230,6 +237,9 @@ export function validate(value: unknown): Study {
   return {
     version: 1,
     synthetic: record.synthetic,
+    ...(basis === "provider" || basis === "estimate"
+      ? { costBasis: basis }
+      : {}),
     commit: identifier(record.commit, "study.commit"),
     evaluator: identifier(record.evaluator, "study.evaluator"),
     environment: identifier(record.environment, "study.environment"),
