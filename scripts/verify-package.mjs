@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {writeFileSync} from "node:fs";
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
