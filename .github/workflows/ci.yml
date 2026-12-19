@@ -70,8 +70,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Verify Windows CLI behavior
-        if: runner.os == 'Windows'
+      - name: Verify adapter commands with compiled fixture executables
+        env:
+          PATCHTALLY_TEST_RUST_FIXTURE: "1"
         run: npm test
       - name: Check Rust formatting
         run: cargo fmt --manifest-path native/Cargo.toml --check

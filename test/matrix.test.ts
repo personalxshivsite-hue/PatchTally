@@ -1,9 +1,11 @@
-import { mkdirSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execute } from "../src/execute.js";
 import { matrix } from "../src/matrix.js";
 import { tasks } from "../src/grade.js";
 import {
+  mkdirSync,
+  copyFileSync,
   mkdtempSync,
   rmSync,
   readFileSync,
@@ -125,28 +127,91 @@ test("standalone CLI invocation failures retain exactly one pending and one inco
   );
 });
 
+const allAdapters =
+  "grok,codex,claude,gemini,opencode,qwen,copilot,cursor,aider=sample,ollama=sample,custom";
+const outputs: Record<string, string> = {
+  codex: codex("334"),
+  grok: JSON.stringify({ text: "334", stopReason: "end_turn" }),
+  claude: JSON.stringify({ result: "334" }),
+  gemini: JSON.stringify({ response: "334" }),
+  opencode: "334",
+  qwen: JSON.stringify([{ type: "result", subtype: "success", result: "334" }]),
+  agent: "334",
+  copilot: "334",
+  aider: "334",
+  ollama: "334",
+};
+
+// Test the actual argv and stdin round trip without relying on shebangs or
+// launching a real provider. Works with just Node, even in a path with spaces.
+test("all eleven adapters forward prompts to portable fixture subprocesses", (t) => {
+  const dir = workspace(t);
+  const fixture = dir + " fixture.cjs";
+  writeFileSync(
+    fixture,
+    [
+      "const [command, ...args] = process.argv.slice(2)",
+      'const input = require("node:fs").readFileSync(0, "utf8")',
+      "const prompts = " +
+        JSON.stringify(tasks.map((t) => "Use no tools. " + t.prompt)),
+      "const found = [input, ...args].filter(arg => prompts.includes(arg))",
+      "if (found.length !== 1) process.exit(2)",
+      "const replies = " + JSON.stringify({ ...outputs, custom: "334" }),
+      "process.stdout.write(replies[command])",
+    ].join("\n"),
+  );
+  const external = { command: process.execPath, args: [fixture, "custom"] };
+  const result = matrix(allAdapters, dir, 55, external, (call) => {
+    if (call.command === process.execPath) return execute(call);
+    if (!Object.hasOwn(outputs, call.command))
+      throw Error("Unexpected fixture command");
+    return execute({
+      command: process.execPath,
+      args: [fixture, call.command, ...call.args],
+      stdin: call.stdin,
+    });
+  });
+  assert.equal(result.calls, 55);
+  for (const agent of result.agents) {
+    assert.deepEqual(
+      [agent.accepted, agent.failed, agent.incomplete],
+      [1, 4, 0],
+    );
+  }
+  const analysis = JSON.parse(readFileSync(join(dir, "analysis.json"), "utf8"));
+  assert.equal(analysis.pairs.length, 10);
+});
+
+// Native CI also verifies executable lookup with a real .exe on Windows.
+// Keep the default Node-only installation free of compiler requirements.
+const rustFixture = process.env.PATCHTALLY_TEST_RUST_FIXTURE === "1";
 test(
   "all eleven adapters through real subprocesses on a fixture-only PATH",
-  { skip: process.platform === "win32" || process.execPath.includes(" ") },
+  {
+    skip:
+      !rustFixture &&
+      (process.platform === "win32" || process.execPath.includes(" ")),
+  },
   (t) => {
     const dir = workspace(t);
     const bin = dir + "-bin";
     mkdirSync(bin);
-    const outputs: Record<string, string> = {
-      codex: codex("334"),
-      grok: JSON.stringify({ text: "334", stopReason: "end_turn" }),
-      claude: JSON.stringify({ result: "334" }),
-      gemini: JSON.stringify({ response: "334" }),
-      opencode: "334",
-      qwen: JSON.stringify([
-        { type: "result", subtype: "success", result: "334" },
-      ]),
-      agent: "334",
-      copilot: "334",
-      aider: "334",
-      ollama: "334",
-    };
+    const extension = process.platform === "win32" ? ".exe" : "";
+    const executable = join(bin, "fixture" + extension);
+    if (rustFixture) {
+      const build = spawnSync(
+        "rustc",
+        ["--edition=2021", "test/fixtures/adapter.rs", "-o", executable],
+        { encoding: "utf8", shell: false },
+      );
+      assert.equal(build.status, 0, build.stderr || build.error?.message);
+    }
     for (const [name, answer] of Object.entries(outputs)) {
+      if (rustFixture) {
+        copyFileSync(executable, join(bin, name + extension));
+        writeFileSync(join(bin, name + ".txt"), answer);
+        continue;
+      }
       writeFileSync(
         join(bin, name),
         "#!" +
@@ -165,7 +230,7 @@ test(
         "dist/src/cli.js",
         "benchmark",
         "--agents",
-        "grok,codex,claude,gemini,opencode,qwen,copilot,cursor,aider=sample,ollama=sample,custom",
+        allAdapters,
         "--max-calls",
         "55",
         "--live",
@@ -174,7 +239,15 @@ test(
         "--custom",
         file,
       ],
-      { encoding: "utf8", env: { PATH: bin } },
+      {
+        encoding: "utf8",
+        env: {
+          PATH: bin,
+          TEMP: tmpdir(),
+          TMP: tmpdir(),
+          SystemRoot: process.env.SystemRoot,
+        },
+      },
     );
     assert.equal(run.status, 0, run.stderr + run.stdout);
     const result = JSON.parse(run.stdout);
