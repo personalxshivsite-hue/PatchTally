@@ -5,6 +5,7 @@ export function html(report: Report): string {
   const { baseline, candidate, study } = report;
   const taskCount = study.tasks.length;
   const verdict = verdictCopy(report.verdict);
+  const costChange = compareCost(baseline.costMicros, candidate.costMicros);
 
   const accountingRows: Array<{
     label: string;
@@ -131,13 +132,18 @@ export function html(report: Report): string {
     .verdict-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgb(216 240 109 / 55%); }
     .hero-foot { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; margin-top: 31px; color: #b9bab0; font-size: 12px; }
     .hero-foot .synthetic-tag { padding: 4px 8px; border-color: rgb(255 255 255 / 18%); background: transparent; color: #e0dfd5; font-size: 10px; }
-    .overview { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 14px; margin: 16px 0 46px; }
+    .overview { display: grid; grid-template-columns: 1.15fr .8fr .8fr 1.3fr; gap: 14px; margin: 16px 0 46px; }
     .stat { min-height: 119px; border: 1px solid var(--line); border-radius: 17px; padding: 20px; background: var(--card); }
     .stat.primary { border-color: #d8e2ad; background: #f4f8e8; }
     .stat-label { color: var(--muted); font-size: 12px; font-weight: 620; }
-    .stat-value { margin-top: 10px; font-size: clamp(27px, 4vw, 38px); font-weight: 760; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+    .stat-value { overflow-wrap:anywhere; margin-top: 10px; font-size: clamp(27px, 4vw, 38px); font-weight: 760; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
     .denominator { color: #75776c; font-size: .48em; font-weight: 600; }
     .stat-detail { margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .cost-stat { border-color: #d8e2ad; background: #f4f8e8; }
+    .cost-stat.increase { border-color: #e6c8c3; background: #fcf3f1; }
+    .cost-stat.increase .stat-value { color: var(--red); }
+    .cost-stat.saving .stat-value { color: var(--green); }
+    .cost-stat.same .stat-value, .cost-stat.unknown .stat-value { font-size: clamp(22px, 3.2vw, 31px); }
     .section-head { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin: 0 0 16px; }
     .section-kicker { margin: 0 0 5px; color: var(--muted); font-size: 10px; font-weight: 760; letter-spacing: .14em; text-transform: uppercase; }
     h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
@@ -149,7 +155,7 @@ export function html(report: Report): string {
     .ledger-row:last-child { border-bottom: 0; }
     .ledger-label { font-weight: 620; }
     .ledger-label span { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 450; }
-    .ledger-value { color: #5d5c56; font-variant-numeric: tabular-nums; }
+    .ledger-value { overflow-wrap:anywhere; min-width:0; color: #5d5c56; font-variant-numeric: tabular-nums; }
     .candidate-value { color: var(--ink); font-weight: 700; }
     .paired { margin-top: 46px; }
     .pair-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
@@ -157,6 +163,14 @@ export function html(report: Report): string {
     .pair-title { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
     .pair-change { color: var(--ink); letter-spacing: 0; text-transform: none; }
     .pair-values { display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; gap: 9px; }
+    .pair-spend { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 15px; border-top: 1px solid #efeee9; padding-top: 12px; }
+    .spend-side { min-width: 0; }
+    .spend-heading { display: flex; justify-content: space-between; gap: 5px; color: var(--muted); font-size: 10px; }
+    .spend-heading span { text-align: right; }
+    .spend-value { display: block; overflow-wrap: anywhere; margin-top: 4px; font-size: 13px; font-weight: 740; font-variant-numeric: tabular-nums; }
+    .spend-detail { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .spend-partial .spend-value, .spend-unknown .spend-value { color: var(--gold); }
+    .spend-empty .spend-value { color: var(--muted); }
     .outcome { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
     .outcome-name { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
     .status { border-radius: 999px; padding: 4px 8px; font-size: 10px; font-weight: 730; text-transform: capitalize; white-space: nowrap; }
@@ -186,6 +200,11 @@ export function html(report: Report): string {
       .section-head { align-items: start; flex-direction: column; gap: 5px; }
       .pair-list { grid-template-columns: 1fr; }
       .pair-values { grid-template-columns: 1fr 18px 1fr; gap: 5px; }
+      .pair-spend { gap: 7px; }
+    }
+    @media (max-width: 390px) {
+      .pair-spend { grid-template-columns: 1fr; }
+      .spend-side + .spend-side { border-top: 1px dashed var(--line); padding-top: 8px; }
     }
     @media print {
       body { background: #fff; }
@@ -230,12 +249,17 @@ export function html(report: Report): string {
         <div class="stat-value">${count(report.regressions)}</div>
         <div class="stat-detail">Reported task regressions</div>
       </article>
+      <article class="stat cost-stat ${costChange.kind}">
+        <div class="stat-label">Total cost change</div>
+        <div class="stat-value">${escapeHtml(costChange.value)}</div>
+        <div class="stat-detail">${escapeHtml(costChange.detail)}</div>
+      </article>
     </section>
 
     <section aria-labelledby="accounting-title">
       <div class="section-head">
         <div><p class="section-kicker">Resource accounting</p><h2 id="accounting-title">Totals across attempts</h2></div>
-        <div class="section-note">Baseline and candidate totals</div>
+        <div class="section-note">Baseline and candidate totals · retries included</div>
       </div>
       <div class="ledger" role="table" aria-label="Baseline and candidate accounting">
         <div class="ledger-head" role="row"><div role="columnheader">Measure</div><div role="columnheader">Baseline</div><div role="columnheader">Candidate</div></div>
@@ -246,7 +270,7 @@ export function html(report: Report): string {
     <section class="paired" aria-labelledby="paired-title">
       <div class="section-head">
         <div><p class="section-kicker">Task by task</p><h2 id="paired-title">Outcomes, paired.</h2></div>
-        <div class="section-note">Ordinal labels replace task identifiers</div>
+        <div class="section-note">Per-side spend sums every attempt, including retries</div>
       </div>
       ${pairList}
     </section>
@@ -275,7 +299,100 @@ function renderPair(pair: Pair, index: number): string {
       <span class="arrow" aria-hidden="true">→</span>
       ${renderStatus("Candidate", pair.candidate)}
     </div>
+    <div class="pair-spend" aria-label="Task cost across attempts">
+      ${renderTaskSpend("Baseline", pair.baseline)}
+      ${renderTaskSpend("Candidate", pair.candidate)}
+    </div>
   </article>`;
+}
+
+function renderTaskSpend(label: string, run: Run): string {
+  const spend = taskSpend(run);
+  const attemptLabel = `${run.attempts.length} ${run.attempts.length === 1 ? "attempt" : "attempts"}`;
+  return `<div class="spend-side spend-${spend.kind}">
+    <div class="spend-heading"><strong>${label}</strong><span>${attemptLabel}</span></div>
+    <strong class="spend-value">${escapeHtml(spend.value)}</strong>
+    <span class="spend-detail">${escapeHtml(spend.detail)}</span>
+  </div>`;
+}
+
+function taskSpend(run: Run): {
+  value: string;
+  detail: string;
+  kind: "known" | "partial" | "unknown" | "empty";
+} {
+  if (run.attempts.length === 0) {
+    return { value: "No attempts", detail: "No spend recorded", kind: "empty" };
+  }
+  const knownCosts = run.attempts
+    .map((attempt) => attempt.costMicros)
+    .filter(
+      (value): value is number => value !== null && Number.isFinite(value),
+    );
+  if (!Number.isSafeInteger(knownCosts.reduce((sum, n) => sum + n, 0))) {
+    return {
+      value: "Unavailable",
+      detail: "Cost exceeds numeric precision",
+      kind: "unknown",
+    };
+  }
+  if (knownCosts.length === run.attempts.length) {
+    return {
+      value: money(knownCosts.reduce((total, value) => total + value, 0)),
+      detail: `${run.attempts.length} ${run.attempts.length === 1 ? "attempt" : "attempts"} · retries included`,
+      kind: "known",
+    };
+  }
+  if (knownCosts.length === 0) {
+    return {
+      value: "Unknown",
+      detail: `No cost recorded for ${run.attempts.length} ${run.attempts.length === 1 ? "attempt" : "attempts"}`,
+      kind: "unknown",
+    };
+  }
+  return {
+    value: `Partial · ${money(knownCosts.reduce((total, value) => total + value, 0))}`,
+    detail: `Known for ${knownCosts.length} of ${run.attempts.length} attempts`,
+    kind: "partial",
+  };
+}
+
+function compareCost(
+  baselineMicros: number | null,
+  candidateMicros: number | null,
+): {
+  value: string;
+  detail: string;
+  kind: "saving" | "increase" | "same" | "unknown";
+} {
+  if (
+    baselineMicros === null ||
+    candidateMicros === null ||
+    !Number.isFinite(baselineMicros) ||
+    !Number.isFinite(candidateMicros)
+  ) {
+    return {
+      value: "Unavailable",
+      detail: "Missing totals · no change inferred",
+      kind: "unknown",
+    };
+  }
+  const delta = candidateMicros - baselineMicros;
+  const totals = `${money(baselineMicros)} baseline → ${money(candidateMicros)} candidate`;
+  if (delta === 0)
+    return { value: "$0.00", detail: `Same spend · ${totals}`, kind: "same" };
+  if (delta < 0) {
+    return {
+      value: `−${money(-delta)}`,
+      detail: `Candidate cost less · ${totals}`,
+      kind: "saving",
+    };
+  }
+  return {
+    value: `+${money(delta)}`,
+    detail: `Candidate cost more · ${totals}`,
+    kind: "increase",
+  };
 }
 
 function renderStatus(label: string, run: Run): string {

@@ -13,11 +13,28 @@ import { html } from "./html.js";
 import { inspect } from "./codex.js";
 import type { Report, Metrics } from "./types.js";
 
+import { budget } from "./budget.js";
+import { route } from "./route.js";
+import { reconcile } from "./reconcile.js";
+import { benchmark } from "./live.js";
+
+function json(path: string) {
+  const raw = read(path);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw Error("Invalid JSON");
+  }
+}
+
 const help = `PatchTally • Compare coding-agent outcomes
 
   patchtally demo [options]
   patchtally compare STUDY.json [options]
   patchtally inspect SESSION.jsonl [--out FILE]
+  patchtally route|reconcile|budget INPUT.json [--out FILE]
+  patchtally benchmark PLAN.json --live --out NEW.json
+  patchtally ledger init|status|reserve|settle DATABASE [ID] [MICROS]
   patchtally doctor
 
   --format text|json|markdown|html    Comparison output (default text)
@@ -104,10 +121,18 @@ function summary(r: Report, markdown: boolean) {
   ].join("\n");
 }
 
-function main(args: string[]) {
+async function main(args: string[]) {
   const cmd = args.shift();
   if (!cmd || cmd === "--help" || cmd === "-h") {
     console.log(help);
+    return;
+  }
+  if (cmd === "ledger") {
+    const { ledger } = await import("./ledger.js");
+    const state = ledger(args);
+    console.log(JSON.stringify(state));
+    if (state.frozen || (args[0] === "reserve" && !state.permit))
+      process.exitCode = 1;
     return;
   }
   if (cmd === "doctor" && !args.length) {
@@ -117,7 +142,26 @@ function main(args: string[]) {
     console.log("Node " + process.version + " · demo validated · offline mode");
     return;
   }
-  if (!["demo", "compare", "inspect"].includes(cmd))
+  if (cmd === "benchmark") {
+    if (args.length !== 4 || args[1] !== "--live" || args[2] !== "--out")
+      throw Error(
+        "Expected PLAN.json --live --out NEW.json. Uses Codex account quota.",
+      );
+    const result = benchmark(json(args[0]), args[3]);
+    console.log(JSON.stringify(result));
+    if (result.failed) {
+      console.error(
+        "Codex turn failed. Check login, model availability and CLI version. Incomplete study retained.",
+      );
+      process.exitCode = 3;
+    }
+    return;
+  }
+  if (
+    !["demo", "compare", "inspect", "route", "budget", "reconcile"].includes(
+      cmd,
+    )
+  )
     throw Error("Unknown command. See --help");
   const input =
     cmd === "demo"
@@ -135,7 +179,12 @@ function main(args: string[]) {
     opts.set(k, v);
   }
   let output: string;
-  if (cmd === "inspect") {
+  if (cmd === "route" || cmd === "budget" || cmd === "reconcile") {
+    if (opts.has("--format") || opts.has("--check"))
+      throw Error("Only --out is supported");
+    const result = { route, budget, reconcile }[cmd](json(String(input)));
+    output = JSON.stringify(result, null, 2);
+  } else if (cmd === "inspect") {
     if (opts.has("--format") || opts.has("--check"))
       throw Error("Inspect only supports --out");
     output = JSON.stringify(inspect(read(input)), null, 2);
@@ -176,7 +225,7 @@ function main(args: string[]) {
   else console.log(output);
 }
 try {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 } catch (e) {
   const code = (e as NodeJS.ErrnoException).code;
   console.error(

@@ -21,7 +21,10 @@ const report: Report = {
         },
         candidate: {
           status: "critical",
-          attempts: [{ costMicros: 250000, reviewSeconds: 3723, tokens: 2000 }],
+          attempts: [
+            { costMicros: 250000, reviewSeconds: 3723, tokens: 2000 },
+            { costMicros: 125000, reviewSeconds: 30, tokens: 500 },
+          ],
         },
       },
       {
@@ -29,7 +32,7 @@ const report: Report = {
         baseline: { status: "failed", attempts: [] },
         candidate: {
           status: "accepted",
-          attempts: [{ costMicros: null, reviewSeconds: null, tokens: null }],
+          attempts: [{ costMicros: 0, reviewSeconds: null, tokens: null }],
         },
       },
     ],
@@ -38,7 +41,7 @@ const report: Report = {
     accepted: 1,
     critical: 0,
     incomplete: 0,
-    attempts: 2,
+    attempts: 1,
     costMicros: 125000,
     reviewSeconds: 59,
     tokens: 1000,
@@ -48,11 +51,11 @@ const report: Report = {
     accepted: 1,
     critical: 1,
     incomplete: 0,
-    attempts: 2,
-    costMicros: 250000,
-    reviewSeconds: 3723,
-    tokens: 2000,
-    costPerAcceptedMicros: 250000,
+    attempts: 3,
+    costMicros: 375000,
+    reviewSeconds: 3753,
+    tokens: 2500,
+    costPerAcceptedMicros: 375000,
   },
   regressions: 1,
   gains: 1,
@@ -69,8 +72,54 @@ test("renders paired outcomes and resource accounting", () => {
   assert.match(output, /Critical/);
   assert.match(output, /Resource accounting/);
   assert.match(output, /\$0\.125/);
-  assert.match(output, /1h 02m 03s/);
+  assert.match(output, /\+\$0\.25/);
+  assert.match(output, /\$0\.375/);
+  assert.match(output, /2 attempts · retries included/);
+  assert.match(output, /1h 02m 33s/);
   assert.match(output, /Reject candidate/);
+});
+
+test("marks partial and absent per-task costs without treating unknown as zero", () => {
+  const unknownReport: Report = {
+    ...report,
+    study: {
+      ...report.study,
+      tasks: report.study.tasks.map((pair, index) =>
+        index === 0
+          ? {
+              ...pair,
+              candidate: {
+                ...pair.candidate,
+                attempts: [
+                  { costMicros: 250000, reviewSeconds: 3723, tokens: 2000 },
+                  { costMicros: null, reviewSeconds: 30, tokens: 500 },
+                ],
+              },
+            }
+          : {
+              ...pair,
+              candidate: {
+                ...pair.candidate,
+                attempts: [
+                  { costMicros: null, reviewSeconds: null, tokens: null },
+                ],
+              },
+            },
+      ),
+    },
+    candidate: {
+      ...report.candidate,
+      costMicros: null,
+      costPerAcceptedMicros: null,
+    },
+  };
+  const output = html(unknownReport);
+
+  assert.match(output, /Unavailable/);
+  assert.match(output, /Partial · \$0\.25/);
+  assert.match(output, /Known for 1 of 2 attempts/);
+  assert.match(output, /Unknown/);
+  assert.match(output, /No attempts/);
 });
 
 test("omits identifying fields and emits a static self-contained document", () => {

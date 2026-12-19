@@ -8,7 +8,7 @@
 
 ## Quick start
 
-Use Node.js 22 or 24 and npm from the repository root. No API key or runtime dependencies are required.
+Use Node.js 22.13+ or 24 and npm from the repository root. No API key or runtime dependencies are required.
 
 ```sh
 npm ci
@@ -56,9 +56,28 @@ node dist/src/cli.js inspect examples/rollout.ndjson
 
 Replace the synthetic example path with a Codex rollout JSONL file. This separate diagnostic reads one selected local file. It cannot establish complete parent and child billing, attribute a subscription quota or decide whether a patch passed. See [supported records](docs/codex.md). Input files must be regular UTF-8 files up to 64 MiB.
 
+## Run and audit an experiment
+
+See the [six-agent pilot](research/luna-pilot/README.md) for the actual submissions, independent checks and limitations.
+
+| Command | Scope |
+| --- | --- |
+| [benchmark](docs/live.md) | Opt-in live Codex trials with fixed grading and a CLI call limit |
+| [route](docs/route.md) | Resolve a declared task class to an allowed model and reasoning effort |
+| [reconcile](docs/reconcile.md) | Match supplied provider charges with local estimates by request ID |
+| [budget and ledger](docs/budget.md) | Plan a batch or reserve bounded work atomically in SQLite |
+
+Try the offline examples first. Budget output contains the supplied item IDs.
+
+```sh
+node dist/src/cli.js route examples/route.json
+node dist/src/cli.js reconcile examples/reconcile.json
+node dist/src/cli.js budget examples/budget.json
+```
+
 ## Trust boundaries
 
-PatchTally analyzes supplied records. It does not launch agents, verify the origin of a study or execute repository instructions. Its deterministic decisions describe the observed sample. They cannot establish statistical equivalence or predict future model performance.
+Offline commands analyze supplied records. Only the explicit live benchmark starts Codex. PatchTally cannot verify the origin of a study. Its deterministic decisions describe the observed sample. They cannot establish statistical equivalence or predict future model performance.
 
 Reports omit supplied identifiers but retain numeric measurements and outcomes. Review exports before sharing. Keep private studies outside your checkout. See [security guidance](SECURITY.md).
 

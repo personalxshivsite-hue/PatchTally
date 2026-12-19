@@ -1,6 +1,6 @@
 {
   "name": "patchtally",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "description": "Compare paired coding-agent runs, including failed attempts, review effort and regressions.",
   "license": "Apache-2.0",
   "type": "module",
@@ -11,10 +11,11 @@
     "dist/src",
     "examples",
     "docs",
-    "SECURITY.md"
+    "SECURITY.md",
+    "research/luna-pilot"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "build": "tsc",

@@ -1,0 +1,17 @@
+{
+  "taskClass": "implementation",
+  "rules": {
+    "exploration": {
+      "model": "gpt-6-luna",
+      "effort": "high"
+    },
+    "implementation": {
+      "model": "gpt-6-sol",
+      "effort": "high"
+    },
+    "architecture": {
+      "model": "gpt-6-astra",
+      "effort": "xhigh"
+    }
+  }
+}

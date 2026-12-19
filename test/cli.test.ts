@@ -94,3 +94,13 @@ test("a cheaper equally accepted candidate qualifies for review", (t) => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).verdict, "review");
 });
+
+test("offline command examples run through the CLI", () => {
+  for (const command of ["route", "budget", "reconcile"]) {
+    const result = run(command, "examples/" + command + ".json");
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(JSON.parse(result.stdout));
+    assert.equal(run(command, "examples/demo.json").status, 2);
+  }
+  assert.equal(run("benchmark", "examples/live.json").status, 2);
+});

@@ -1,0 +1,11 @@
+{
+  "capMicros": 100000000,
+  "settledMicros": 20000000,
+  "pendingMicros": 15000000,
+  "items": [
+    { "id": "task-01", "upperBoundMicros": 30000000 },
+    { "id": "task-02", "upperBoundMicros": 40000000 },
+    { "id": "task-03", "upperBoundMicros": null },
+    { "id": "task-04", "upperBoundMicros": 10000000 }
+  ]
+}

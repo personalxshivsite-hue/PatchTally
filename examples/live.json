@@ -1,0 +1,11 @@
+{
+  "baseline": {
+    "taskClass": "routine",
+    "rules": { "routine": { "model": "gpt-6-luna", "effort": "high" } }
+  },
+  "candidate": {
+    "taskClass": "routine",
+    "rules": { "routine": { "model": "gpt-6-luna", "effort": "xhigh" } }
+  },
+  "maxCalls": 10
+}

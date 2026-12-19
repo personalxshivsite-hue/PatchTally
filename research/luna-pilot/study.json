@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "synthetic": false,
+  "commit": "luna-pilot-v1",
+  "environment": "codex-cloud",
+  "evaluator": "node-assert-v1",
+  "baseline": "direct",
+  "candidate": "self-test",
+  "tasks": [
+    {
+      "id": "merge-1",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "retry-1",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "chunks-1",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "merge-2",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "retry-2",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "chunks-2",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "merge-3",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "retry-3",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "chunks-3",
+      "baseline": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      },
+      "candidate": {
+        "status": "accepted",
+        "attempts": [
+          {
+            "tokens": null,
+            "reviewSeconds": null,
+            "costMicros": null
+          }
+        ]
+      }
+    }
+  ]
+}

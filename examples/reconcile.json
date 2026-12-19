@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "providerCharges": [
+    { "id": "request-001", "costMicros": 1210 },
+    { "id": "request-002", "costMicros": 740 },
+    { "id": "request-002", "costMicros": 740 }
+  ],
+  "localEstimates": [
+    { "id": "request-001", "estimatedCostMicros": 1200 },
+    { "id": "request-002", "estimatedCostMicros": 700 }
+  ]
+}

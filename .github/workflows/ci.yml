@@ -38,15 +38,19 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Replay published pilot
+        run: |
+          node --permission --allow-fs-read=research/luna-pilot research/luna-pilot/replay.mjs > "$RUNNER_TEMP/replay.json"
+          diff -u research/luna-pilot/study.json "$RUNNER_TEMP/replay.json"
+
       - name: Pack package
-        run: npm pack --pack-destination "$RUNNER_TEMP"
+        id: pack
+        run: |
+          filename="$(npm pack --pack-destination "$RUNNER_TEMP" --silent)"
+          echo "tarball=$RUNNER_TEMP/$filename" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test demo JSON output
         run: node dist/src/cli.js demo --format json
 
-      - name: Verify installed CLI outside the checkout
-        run: |
-          cd "$RUNNER_TEMP"
-          npm install --ignore-scripts --no-audit --no-fund ./patchtally-*.tgz
-          ./node_modules/.bin/patchtally doctor
-          ./node_modules/.bin/patchtally demo --format html --out example.html
+      - name: Verify packed package from a clean install
+        run: node scripts/verify-package.mjs "${{ steps.pack.outputs.tarball }}"

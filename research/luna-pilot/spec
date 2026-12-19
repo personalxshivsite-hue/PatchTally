@@ -1,0 +1,4 @@
+Write a single JavaScript ES module with these named exports. Use only pure JS, no imports, no side effects. Inputs are valid unless otherwise stated.
+1. merge(ranges) merges unsorted [start,end) integer intervals, discards empty/reversed intervals, merges overlaps AND adjacency, sorted result, must not mutate inputs.
+2. retry(header, now) converts Retry-After to milliseconds. Trim outer whitespace. ASCII decimal digits indicate seconds including 0. Otherwise accept only canonical IMF-fixdate strings (exact JS toUTCString roundtrip, GMT); clamp past to 0. Invalid or nonstring returns null. Cap delays at 60000ms. now is epoch milliseconds.
+3. chunks(text,limit) greedily split text into maximal chunks bounded by UTF-8 bytes preserving Unicode code points. Valid Unicode, positive integer limit. Empty input returns []; throw RangeError if one code point cannot fit.

@@ -4,3 +4,6 @@ dist/
 reports/
 *.jsonl
 .env*
+*.sqlite*
+*.db
+*.db-*
